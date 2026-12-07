@@ -245,7 +245,7 @@ class BridgeIntegrationTests(unittest.TestCase):
                             for c in FakeHermesHandler.calls))
 
         status, _, _ = self.request(
-            "POST", "/api/orion/sessions/session_1/chat/stream", {"message": "hello"}
+            "POST", "/api/orion/sessions/session_1/chat/stream", {"input": "hello"}
         )
         self.assertEqual(status, 200)
         self.assertTrue(any(c["path"] == "/p/companion/api/sessions/session_1/chat/stream"
