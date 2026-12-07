@@ -83,8 +83,33 @@ class TestOperatorLifecycleScripts(unittest.TestCase):
         self.assertIn("ollamaStartedByOrion", self.start)
         self.assertIn("ollamaPid", self.start)
         self.assertIn("Get-ListenerOwnerPid -Port 11434", self.start)
-        self.assertNotIn("iai-mcp daemon start", self.start)
         self.assertNotIn("schtasks /Run", self.start)
+        self.assertNotIn("iai-mcp daemon install", self.start)
+        self.assertNotIn("iai-mcp daemon stop", self.start)
+
+    def test_start_checks_and_requests_vendor_iai_daemon_once(self):
+        self.assertIn("function Test-IaiDaemonReady", self.start)
+        self.assertIn("function Wait-IaiDaemonReady", self.start)
+        self.assertIn(
+            r'hermes\profiles\companion\iai\venv\Scripts\iai-mcp.exe',
+            self.start,
+        )
+        self.assertIn("& $Executable daemon status", self.start)
+        self.assertEqual(self.start.count("& $iaiCommandPath daemon start"), 1)
+        self.assertIn("$iaiStartExitCode -eq 0", self.start)
+        self.assertIn("-TimeoutSeconds $IaiHealthTimeoutSeconds", self.start)
+        self.assertIn("ORION READY (DEGRADED: iai memory unavailable)", self.start)
+        self.assertIn("Hermes recall hooks not verified", self.start)
+        self.assertLess(
+            self.start.index('Write-Host "Hermes COMPANION: ready"'),
+            self.start.index("$iaiCommandPath = Join-Path"),
+        )
+        self.assertLess(
+            self.start.index("$iaiCommandPath = Join-Path"),
+            self.start.index("$hud = Start-OrionHudBridge"),
+        )
+        for forbidden in ("doctor --apply", "deferred-drain", "migrate-to-lilli", "daemon uninstall"):
+            self.assertNotIn(forbidden, self.start)
 
     def test_hud_launch_occurs_only_after_hermes_health(self):
         self.assertIn('$hudRoot = Join-Path $orionRoot "hud"', self.start)
