@@ -4,8 +4,8 @@ These scripts implement the accepted manual-off operator lifecycle under Orion M
 
 ## Files
 
-- `Start-Orion.ps1` — one-shot launcher. Ensures Ollama is available, starts Hermes profile `companion` through the supported Hermes gateway command, waits for direct loopback API health, then verifies/reuses or starts the accepted loopback HUD and opens it in the default browser before exiting.
-- `Stop-Orion.ps1` — one-shot shutdown. Stops Hermes profile `companion` through the supported Hermes gateway command, confirms the API is down, stops only an identity-matched HUD bridge that this Orion launcher session started, stops Ollama only when the current Orion launcher session owns the recorded Ollama process, and exits. iai is not killed; it remains under its vendor idle/HIBERNATION lifecycle.
+- `Start-Orion.ps1` — one-shot launcher. Ensures Ollama is available, discovers/ensures the shared Hermes gateway for `companion` (unparking only when explicitly parked), waits for profile-specific `/p/companion/health` on the shared loopback HTTP listener, then verifies/reuses or starts the accepted loopback HUD and opens it in the default browser before exiting.
+- `Stop-Orion.ps1` — one-shot shutdown. Parks Hermes profile `companion` in the default host multiplexer and verifies the vendor `gateway.parked` marker, without stopping the shared host gateway; stops only an identity-matched HUD bridge and recorded Orion-owned Ollama process tree. iai remains under its vendor idle/HIBERNATION lifecycle.
 - `Hud-Operator.ps1` — shared operator-only HUD process helper. It verifies the Orion HUD identity on `127.0.0.1:8765`, starts the installed bridge when needed, records exact process identity for owned HUD instances, opens the verified HUD URL, and permits Stop Orion to terminate only the recorded still-matching owned bridge process.
 - `Install-Orion-Desktop-Shortcuts.ps1` — installs the one-shot scripts, HUD helper, and accepted HUD runtime under `%LOCALAPPDATA%\Orion`, then creates `Start Orion` / `Stop Orion` desktop shortcuts using `-ExecutionPolicy Bypass` for the launcher process only.
 
@@ -25,13 +25,19 @@ These scripts implement the accepted manual-off operator lifecycle under Orion M
 - HUD Python discovery resolves `sys._base_executable` and launches the real Python base interpreter rather than retaining ownership of a possible Windows virtualenv redirector process. This keeps the recorded HUD PID tied to the process that actually serves the bridge.
 - If port 8765 is occupied by an unverified process, Start Orion fails closed rather than replacing, claiming, or opening it as Orion.
 - A recoverable launcher state is written after Ollama/Hermes health but before HUD startup/open failure points. If a new Orion-owned HUD starts and its ownership persistence subsequently fails, Start immediately attempts identity-verified rollback of that exact bridge before returning failure. A rollback failure is reported explicitly; Start does not silently convert it to a clean state.
-- `Stop-Orion.ps1` verifies the supported Hermes stop path by observing the loopback health endpoint go down. It may stop only an exact recorded Orion-owned HUD bridge and the recorded Orion-owned Ollama process tree; unrelated HUD/Python/Ollama processes are left alone.
+- `Stop-Orion.ps1` verifies the supported Hermes **companion park** path through the `gateway.parked` marker. Shared-host API health may remain up for other profiles; its liveness does not prove Orion's companion is still active. The operator stop may terminate only a recorded Orion-owned HUD bridge and the recorded Orion-owned Ollama process tree; unrelated processes are left alone.
 - Before stopping an Orion-owned Ollama process, `Stop-Orion.ps1` snapshots its descendant process tree from `Win32_Process`. Candidate parent/child relationships must also pass creation order validation: a child created before its purported parent is treated as a stale `ParentProcessId` relationship and is not claimed or traversed.
 - The validated descendant identities are persisted atomically to `launcher-session.json` before the Ollama parent is terminated. A failed descendant cleanup therefore retains enough ownership evidence for a later Stop Orion invocation to retry cleanup even when the parent is already gone.
 - After the parent exits, valid descendants are given time to terminate naturally. A surviving descendant is revalidated immediately before termination and is stopped through its verified process handle only when PID, name, executable path, and creation identity still match the persisted pre-stop snapshot. Process-query failures fail Stop instead of being treated as proof of exit.
 - `Start-Orion.ps1` refuses to start a new Orion session while persisted Ollama descendant cleanup is pending. The operator must run Stop Orion again so the retained identities can be reconciled safely instead of overwriting them.
-- `launcher-session.json` is removed only after Hermes is down, any Orion-owned HUD bridge is handled, the Orion-owned Ollama parent is handled, and all persisted/fresh identity-matched Ollama descendants are confirmed gone.
+- `launcher-session.json` is removed only after the companion is parked, any Orion-owned HUD bridge is handled, the Orion-owned Ollama parent is handled, and all persisted/fresh identity-matched Ollama descendants are confirmed gone.
 - The scripts do not directly start or stop `iai-mcp-daemon`; iai demand-wake, idle, and HIBERNATION behavior remain iai/Hermes-owned.
+
+## Hermes v0.23.6 shared-gateway adaptation — candidate only
+
+This branch adapts Orion's launcher and HUD to the single shared gateway serving `default` and `companion`. The HUD's server-side proxy uses the companion's existing API key with `/p/companion/` routes. **This is not deployed or operator-accepted.** The default host HTTP API listener is currently not configured on the observed machine; this candidate does not create its key. A shared host left running after companion park also requires a manual-off lifecycle disposition.
+
+See `docs/hermes/hermes-v0236-orion-companion-compatibility-candidate-2026-12-07.md` for prerequisite security decisions, iai verification, acceptance checks, and rollback boundaries. Historical Windows acceptance below remains evidence for the **pre-v0.23.6** runtime, not acceptance for this candidate.
 
 ## ROCm 7.1 correction evidence
 
