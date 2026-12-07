@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [int]$HermesHealthTimeoutSeconds = 30,
+    [int]$IaiHealthTimeoutSeconds = 45,
     [int]$OllamaHealthTimeoutSeconds = 60,
     [int]$HudHealthTimeoutSeconds = 15
 )
@@ -65,6 +66,38 @@ function Wait-DirectHttpEndpoint {
         }
         Start-Sleep -Milliseconds 500
     } while ((Get-Date) -lt $deadline)
+
+    return $false
+}
+
+function Test-IaiDaemonReady {
+    param([Parameter(Mandatory=$true)][string]$Executable)
+
+    try {
+        & $Executable daemon status *> $null
+        return ($LASTEXITCODE -eq 0)
+    }
+    catch {
+        return $false
+    }
+}
+
+function Wait-IaiDaemonReady {
+    param(
+        [Parameter(Mandatory=$true)][string]$Executable,
+        [int]$TimeoutSeconds = 45
+    )
+
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    do {
+        if (Test-IaiDaemonReady -Executable $Executable) {
+            return $true
+        }
+        if ((Get-Date) -ge $deadline) {
+            break
+        }
+        Start-Sleep -Milliseconds 1000
+    } while ($true)
 
     return $false
 }
@@ -247,6 +280,38 @@ try {
         Write-Host "Hermes COMPANION: ready"
     }
 
+    # Use iai's existing Task Scheduler lifecycle, without installing a task or
+    # modifying its store. A successful start request is not proof of readiness.
+    $iaiCommandPath = Join-Path $env:LOCALAPPDATA "hermes\profiles\companion\iai\venv\Scripts\iai-mcp.exe"
+    $iaiReady = $false
+    if (-not (Test-Path -LiteralPath $iaiCommandPath -PathType Leaf)) {
+        Write-Warning "iai: companion executable not found; memory may be unavailable: $iaiCommandPath"
+    }
+    elseif (Test-IaiDaemonReady -Executable $iaiCommandPath) {
+        $iaiReady = $true
+        Write-Host "iai: daemon already available"
+    }
+    else {
+        Write-Host "iai: daemon unavailable; requesting vendor-managed start"
+        try {
+            & $iaiCommandPath daemon start
+            $iaiStartExitCode = $LASTEXITCODE
+            if ($iaiStartExitCode -eq 0) {
+                $iaiReady = Wait-IaiDaemonReady -Executable $iaiCommandPath -TimeoutSeconds $IaiHealthTimeoutSeconds
+            }
+            else {
+                Write-Warning "iai: daemon start request failed (exit $iaiStartExitCode)."
+            }
+        }
+        catch {
+            Write-Warning "iai: daemon start request failed: $($_.Exception.Message)"
+        }
+
+        if (-not $iaiReady) {
+            Write-Warning "iai: daemon did not become reachable; check the iai-mcp-daemon Scheduled Task result and task-stderr.log. Memory is degraded."
+        }
+    }
+
     # Persist a recoverable runtime state before introducing HUD launch failure points.
     $state = [ordered]@{
         schemaVersion = 2
@@ -351,7 +416,12 @@ try {
     }
 
     Write-Host ""
-    Write-Host "ORION READY"
+    if ($iaiReady) {
+        Write-Host "ORION READY"
+    }
+    else {
+        Write-Host "ORION READY (DEGRADED: iai memory unavailable)"
+    }
     Write-Host "Ollama API: healthy"
     if ($null -ne $ollamaLibraryUsed) {
         Write-Host "Ollama backend: $ollamaLibraryUsed"
@@ -364,7 +434,12 @@ try {
     else {
         Write-Host "HUD bridge ownership: pre-existing / unclaimed"
     }
-    Write-Host "iai: demand-wake managed by Hermes/iai"
+    if ($iaiReady) {
+        Write-Host "iai daemon: healthy (Hermes recall hooks not verified)"
+    }
+    else {
+        Write-Warning "iai daemon: unavailable. Orion conversation can continue, but persistent recall is not confirmed."
+    }
     exit 0
 }
 catch {
