@@ -24,7 +24,6 @@ class TestOperatorLifecycleScripts(unittest.TestCase):
     def test_loopback_health_checks_explicitly_bypass_proxy(self):
         for name, text in (
             ("Start-Orion.ps1", self.start),
-            ("Stop-Orion.ps1", self.stop),
             ("Hud-Operator.ps1", self.hud_helper),
         ):
             with self.subTest(script=name):
@@ -34,13 +33,30 @@ class TestOperatorLifecycleScripts(unittest.TestCase):
     def test_start_uses_condition_based_health_waits(self):
         self.assertIn("function Wait-DirectHttpEndpoint", self.start)
         self.assertIn('$ollamaHealthUri = "http://127.0.0.1:11434/api/tags"', self.start)
-        self.assertIn('$hermesHealthUri = "http://127.0.0.1:8642/health"', self.start)
+        self.assertIn('$hermesHealthUri = "http://127.0.0.1:8642/p/companion/health"', self.start)
         self.assertIn("-TimeoutSeconds $OllamaHealthTimeoutSeconds", self.start)
         self.assertIn("-TimeoutSeconds $HermesHealthTimeoutSeconds", self.start)
         self.assertRegex(
             self.start,
             r"\[int\]\$OllamaHealthTimeoutSeconds\s*=\s*(?:[3-9]\d|\d{3,})",
         )
+
+    def test_start_attaches_to_companion_without_secondary_gateway(self):
+        self.assertIn("-p companion gateway ensure --json", self.start)
+        self.assertIn('$gatewayReceipt.state -ne "ready"', self.start)
+        self.assertIn("-p companion gateway start", self.start)  # only when parked
+        self.assertIn("Test-Path -LiteralPath $companionParkedPath", self.start)
+        self.assertNotIn("-p companion gateway install", self.start)
+        self.assertNotIn("gateway.standalone: true", self.start)
+        self.assertIn("Hermes shared HTTP API for companion is unavailable", self.start)
+
+    def test_stop_parks_only_companion_and_preserves_host(self):
+        self.assertIn("-p companion gateway stop", self.stop)
+        self.assertIn("Wait-CompanionParked", self.stop)
+        self.assertIn("Hermes COMPANION: parked", self.stop)
+        self.assertNotIn("-p default gateway stop", self.stop)
+        self.assertNotIn("-p default gateway restart", self.stop)
+        self.assertNotIn("Wait-HermesDown", self.stop)
 
     def test_start_pins_orion_started_ollama_to_rocm71_process_locally(self):
         self.assertIn('$ollamaLaunchLibrary = "rocm_v7_1"', self.start)
@@ -293,7 +309,7 @@ class TestOperatorLifecycleScripts(unittest.TestCase):
         self.assertLess(self.start.index("Ollama: ready"), self.start.index("ORION READY"))
         self.assertLess(self.start.index("Hermes COMPANION: ready"), self.start.index("ORION READY"))
         self.assertLess(self.start.index("Open-OrionHud -Uri"), self.start.index("ORION READY"))
-        self.assertLess(self.stop.index("Wait-HermesDown"), self.stop.index("ORION STOPPED"))
+        self.assertLess(self.stop.index("Wait-CompanionParked"), self.stop.index("ORION STOPPED"))
         self.assertLess(
             self.stop.index("Stop-OrionOwnedHudBridge -SessionState $sessionState"),
             self.stop.index("ORION STOPPED"),

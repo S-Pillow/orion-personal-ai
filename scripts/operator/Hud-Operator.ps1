@@ -372,7 +372,8 @@ function Start-OrionHudBridge {
         "`"$bridgePath`"",
         "--host", "127.0.0.1",
         "--port", "$script:OrionHudPort",
-        "--hermes-url", "http://127.0.0.1:8642"
+        "--hermes-url", "http://127.0.0.1:8642",
+        "--hermes-profile", "companion"
     )
 
     Write-Host "HUD bridge: starting"

@@ -8,51 +8,20 @@ $ErrorActionPreference = "Stop"
 
 $stateRoot = Join-Path $env:LOCALAPPDATA "Orion\operator"
 $statePath = Join-Path $stateRoot "launcher-session.json"
-$hermesHealthUri = "http://127.0.0.1:8642/health"
+$companionParkedPath = Join-Path $env:LOCALAPPDATA "hermes\profiles\companion\gateway.parked"
 $hudHelperPath = Join-Path $PSScriptRoot "Hud-Operator.ps1"
 $utf8NoBom = [Text.UTF8Encoding]::new($false)
 
-function Test-DirectHttpEndpoint {
-    param(
-        [Parameter(Mandatory=$true)][string]$Uri,
-        [int]$TimeoutSeconds = 2
-    )
-
-    $response = $null
-    try {
-        $request = [System.Net.HttpWebRequest]::Create($Uri)
-        $request.Method = "GET"
-        $request.Proxy = $null
-        $request.KeepAlive = $false
-        $request.AllowAutoRedirect = $false
-        $timeoutMs = [Math]::Max(1, $TimeoutSeconds * 1000)
-        $request.Timeout = $timeoutMs
-        $request.ReadWriteTimeout = $timeoutMs
-        $response = [System.Net.HttpWebResponse]$request.GetResponse()
-        $statusCode = [int]$response.StatusCode
-        return ($statusCode -ge 200 -and $statusCode -lt 300)
-    }
-    catch {
-        return $false
-    }
-    finally {
-        if ($null -ne $response) {
-            try { $response.Close() } catch {}
-        }
-    }
-}
-
-function Wait-HermesDown {
+function Wait-CompanionParked {
     param([int]$TimeoutSeconds = 30)
 
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     do {
-        if (-not (Test-DirectHttpEndpoint -Uri $hermesHealthUri)) {
+        if (Test-Path -LiteralPath $companionParkedPath -PathType Leaf) {
             return $true
         }
         Start-Sleep -Milliseconds 500
     } while ((Get-Date) -lt $deadline)
-
     return $false
 }
 
@@ -386,20 +355,18 @@ try {
         throw "Hermes executable was not found on PATH."
     }
 
-    Write-Host "Hermes COMPANION: stopping"
+    # Under Hermes v0.23.6 a named profile is parked, not a second gateway stopped.
+    # Do not stop the shared default-profile process: it may serve other profiles.
+    Write-Host "Hermes COMPANION: parking on shared host"
     & $hermesCommand.Source -p companion gateway stop
     $stopExitCode = $LASTEXITCODE
-
-    if (-not (Wait-HermesDown -TimeoutSeconds $HermesStopTimeoutSeconds)) {
-        throw "Hermes API is still reachable after $HermesStopTimeoutSeconds seconds."
-    }
-
     if ($stopExitCode -ne 0) {
-        Write-Host "Hermes stop returned exit code $stopExitCode, but the API is confirmed down."
+        throw "Hermes companion park failed (exit code $stopExitCode); preserving session state."
     }
-    else {
-        Write-Host "Hermes COMPANION: stopped"
+    if (-not (Wait-CompanionParked -TimeoutSeconds $HermesStopTimeoutSeconds)) {
+        throw "Hermes companion did not publish gateway.parked; manual-off not verified."
     }
+    Write-Host "Hermes COMPANION: parked (shared host gateway untouched)"
 
     $sessionState = Read-OrionSessionState
     Stop-OrionOwnedHudBridge -SessionState $sessionState
@@ -474,7 +441,7 @@ try {
 
     Write-Host ""
     Write-Host "ORION STOPPED"
-    Write-Host "Hermes API: down"
+    Write-Host "Hermes COMPANION: parked; host gateway may remain active"
     Write-Host "iai remains under its vendor idle/HIBERNATION lifecycle."
     exit 0
 }

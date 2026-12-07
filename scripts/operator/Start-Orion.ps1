@@ -107,7 +107,8 @@ function Write-OrionSessionState {
     Move-Item -LiteralPath $tmpPath -Destination $statePath -Force
 }
 
-$hermesHealthUri = "http://127.0.0.1:8642/health"
+$hermesHealthUri = "http://127.0.0.1:8642/p/companion/health"
+$companionParkedPath = Join-Path $env:LOCALAPPDATA "hermes\profiles\companion\gateway.parked"
 $ollamaHealthUri = "http://127.0.0.1:11434/api/tags"
 $ollamaStartedByOrion = $false
 $ollamaPid = $null
@@ -230,22 +231,36 @@ try {
         throw "Hermes executable was not found on PATH."
     }
 
-    if (Test-DirectHttpEndpoint -Uri $hermesHealthUri) {
-        Write-Host "Hermes COMPANION: already running"
-    }
-    else {
-        Write-Host "Hermes COMPANION: starting"
+    # Hermes v0.23.6 serves companion from the one default-profile host gateway.
+    # A parked companion (from Stop Orion) must be explicitly unparked.
+    # Never use --force, gateway.standalone, or a second per-profile service.
+    if (Test-Path -LiteralPath $companionParkedPath) {
+        Write-Host "Hermes COMPANION: unparking on shared host"
         & $hermesCommand.Source -p companion gateway start
         if ($LASTEXITCODE -ne 0) {
-            throw "Hermes gateway start exited with code $LASTEXITCODE."
+            throw "Hermes companion could not be unparked (exit code $LASTEXITCODE)."
         }
-
-        if (-not (Wait-DirectHttpEndpoint -Uri $hermesHealthUri -ExpectedUp $true -TimeoutSeconds $HermesHealthTimeoutSeconds)) {
-            throw "Hermes API did not become healthy within $HermesHealthTimeoutSeconds seconds."
-        }
-
-        Write-Host "Hermes COMPANION: ready"
     }
+
+    Write-Host "Hermes COMPANION: discovering shared gateway"
+    $gatewayReceiptText = & $hermesCommand.Source -p companion gateway ensure --json --timeout $HermesHealthTimeoutSeconds
+    $gatewayExitCode = $LASTEXITCODE
+    try {
+        $gatewayReceipt = ($gatewayReceiptText -join "`n") | ConvertFrom-Json -ErrorAction Stop
+    }
+    catch {
+        throw "Hermes gateway ensure returned an unreadable readiness receipt (exit code $gatewayExitCode)."
+    }
+    if ($gatewayExitCode -ne 0 -or $gatewayReceipt.state -ne "ready") {
+        throw "Hermes companion gateway is not ready (exit code $gatewayExitCode; state $($gatewayReceipt.state); reason $($gatewayReceipt.reason_code))."
+    }
+
+    # This is an independent HUD requirement, not an iai or gateway liveness probe.
+    # Never start an API server or copy another profile's API key automatically.
+    if (-not (Wait-DirectHttpEndpoint -Uri $hermesHealthUri -ExpectedUp $true -TimeoutSeconds $HermesHealthTimeoutSeconds)) {
+        throw "Hermes shared HTTP API for companion is unavailable at $hermesHealthUri. The host listener must be configured separately; Orion will not alter default-profile credentials."
+    }
+    Write-Host "Hermes COMPANION: ready"
 
     # Persist a recoverable runtime state before introducing HUD launch failure points.
     $state = [ordered]@{
