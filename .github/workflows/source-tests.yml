@@ -25,6 +25,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Parse-check native Windows operator scripts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $targets = @(
+            'scripts/operator/Start-Orion.ps1',
+            'scripts/operator/Stop-Orion.ps1',
+            'scripts/operator/Hud-Operator.ps1',
+            'scripts/operator/Test-Orion-Iai-Direct-Readiness.ps1'
+          )
+          foreach ($target in $targets) {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $PWD $target), [ref]$tokens, [ref]$errors)
+            if ($errors.Count -ne 0) {
+              $errors | ForEach-Object { Write-Error "$target : $($_.Message)" }
+              exit 1
+            }
+            Write-Host "POWERSHELL_PARSE_PASS: $target"
+          }
       - name: HUD bridge and projection tests
         run: python -m unittest discover -s hud/tests -p "test_*.py" -v
       - name: DC-02 Markdown ingestion adapter tests
