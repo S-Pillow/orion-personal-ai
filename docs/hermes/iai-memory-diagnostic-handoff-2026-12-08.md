@@ -1,0 +1,104 @@
+# Hermes / iai native Windows memory diagnostic handoff — 2026-12-08
+
+**Disposition:** OPEN DIAGNOSTIC / NO IMPLEMENTATION / NOT ACCEPTED. Owner paused for the night. Do not resume broad discovery or change runtime configuration before the next bounded test.
+
+## Context and authority
+
+Orion Master PRD v2.9 and Neutral AIPF v8.10.1 remain controlling. Hermes owns conversation/orchestration, iai owns memory capture/ranking/retrieval/persistence, Obsidian owns authored knowledge, and Orion remains narrow integration/presentation. Manual-off, daemon-independent recall, and independent demand-wake contracts remain in force. Previously accepted dependency baseline was Hermes 0.20.6 (5fc308a...) / iai 3.0.8; installed candidate is Hermes 0.23.6 (2026.9.24), local a6d60eda2aa6, Python 3.14.9 in Hermes, iai 3.3.0 in COMPANION's own venv. Do not infer acceptance from installed versions.
+
+Related draft PRs (both open, unmerged at handoff):
+- [#83 startup health recovery](https://github.com/S-Pillow/orion-personal-ai/pull/83) — source-only.
+- [#84 shared gateway compatibility](https://github.com/S-Pillow/orion-personal-ai/pull/84) — source-only; [Dec 7 evidence](https://github.com/S-Pillow/orion-personal-ai/blob/d3a320faacc06f19f85b181bc47c1556a9b8f99a/docs/hermes/hermes-v0236-orion-companion-compatibility-candidate-2026-12-07.md). Default HTTP listener / profile credential / manual-off ownership acceptance remain separate. Shortcut remains unfixed.
+
+## Observed runtime evidence (operator PowerShell, Dec 7–8)
+
+- Ollama/model response functional. Manual foreground shared gateway via `hermes --profile default gateway run`; `hermes -p companion gateway status` reported default-profile multiplexer PID 34908. CLI tests do NOT qualify gateway-mediated HUD memory.
+- Prior direct `iai recall "Orion Hermes gateway startup behavior"` printed daemon-unreachable store recall and ranked relevant historical fragments; `iai search "Orion gateway"` found historical capture markers and lifecycle fragments. This establishes some historical records exist, not exact current daemon ranking or a complete decision. Avoid repeating direct-store queries while daemon is running; previous doctor indicated legacy SQLite concurrency concern.
+- At fresh startup, daemon not running; port/token files existed, shell store/socket overrides unset. Existence of sidecars is not authenticated readiness. Brain dashboard appearing usable is not daemon proof.
+- Fresh COMPANION CLI conversation while daemon absent did not retrieve historical decision; model reported no prior memory. Earlier explicit MCP recall also missed after formatting errors. Do not treat model self-report as raw injection evidence.
+- Task `iai-mcp-daemon`: Ready, enabled, demand start allowed; action points to `~/.iai-mcp/daemon-start.cmd`. Prior last run Dec 7 09:19:17 local, result 3221225786 (0xC000013A / STATUS_CONTROL_C_EXIT); reason for that termination not proven. No new task execution observed during first Dec 8 conversation.
+- Initial attempted start failed at PowerShell invocation because variable likely unset, not vendor failure. After reassigning executable, both executable and task script Test-Path returned True. `iai-mcp daemon start` requested Task Scheduler; five seconds later authenticated status returned ok: True, version 3.3.0, state/fsm_state TRANSITIONING, uptime 6.465881s, daemon_started_at 2026-12-08T06:01:34.270909+00:00. ANN health counters zero, embed identity match True (stored None). At ~506s uptime still TRANSITIONING, last_tick_at 06:09:38 UTC; scheduler_paused False. Meaning of persistent state not determined.
+- Fresh COMPANION chat with daemon running, same question: model reported historical tags and references but no relevant gateway/login decision. Suggestive of some context injection, not proof of raw payload. No gateway restart or explicit capture requested. Ordinary chats can generate normal capture records.
+- Several next-turn and working-tier cache files updated on Dec 8 (e.g. 01:02, 01:05, 01:07 local); shows cache generation activity, not content quality or session ownership. Sample local-* filenames have 64-character IDs and survive Python sanitizer.
+- Most recent check: daemon not running both BEFORE and AFTER direct daemon-only RPC probe. Exit reason unknown (hibernation, termination, failure not distinguished). RPC returned NO_RESPONSE in 0.015s. This is a connectivity-negative control, NOT a semantic recall quality result. Do not claim daemon wake or engine recall failure from this probe.
+
+## Installed hook evidence
+
+Both hooks approved Aug 30 2026 UTC:
+- pre_llm_call: COMPANION iai venv python.exe + agent-hooks/iai-mcp-hermes-recall.py (30s)
+- on_session_end: same Python + agent-hooks/iai-mcp-hermes-capture.py (35s)
+
+Recall adapter length 3747 bytes, last modified Aug 29 2026 20:31:19 local; SHA256 B5F5542374D2BFCD7F07DCC108A83AB3BC81626FF54C633349AEB577C04115B6. Both installed Python adapters match hashes of the Python copies in local site-packages/iai_mcp/_deploy/hooks. Official distribution provenance of those copies NOT established; do not call them verified upstream stock. The canonical _hermes_hooks.py installer lists four .sh hooks only, not these .py files.
+
+Confirmed from operator-supplied installed source:
+- Python recall reads top-level or extra.is_first_turn, top-level session_id (fallback "-"). First turn calls iai-mcp.exe session-start --session-id with 25s subprocess timeout; subsequent turns read cached foresight (2700s/6144 chars) and session working tier (7200s/4096 chars). It does not extract user_message or request current-prompt semantic recall. Exceptions often suppress output; cache scope check fails open on malformed state.
+- Python capture runs only on session end, reads Hermes state.db with read-only SQLite, selects user/assistant messages by session, stages atomic .deferred-captures JSONL and per-session watermark. Both Python and Bash capture use generic cue "session {session_id} turn"; actual impact on embeddings unproven. Do not modify capture or rebuild index on this basis.
+- Bash Hermes wrapper reads top-level is_first_turn/user_message and forwards prompt to core hooks; possible nested-extra mismatch. Python already handles nested first-turn flag. Exact installed Hermes payload remains to be verified using metadata only, not full transcripts.
+- Core session-recall.sh (lines 105–172, 232–281): cache-first generic session-start prefix; watermark and wake-depth staleness/fallback logic; CLI call session-start --session-id, not query-specific. Thus the missing per-turn accelerator alone cannot explain fresh-session recall misses.
+- Core per-turn-recall.sh (lines 475–595): default-on live memory_recall accelerator, first 512 chars of prompt, limit 3, 0.8s default socket timeout, _recall_render.render_recall_block, cached context fallback. POSIX AF_UNIX / -S / signal.setitimer / O_NOFOLLOW make a straight Bash switch unsuitable without Windows qualification. Python adapter lacks accelerator and other continuity/staleness/audit features. Confirmed implementation parity gap, causal contribution to observed misses not yet isolated.
+
+## Native daemon-only RPC client
+
+Local canonical site-packages/iai_mcp/cli/__init__.py:102 defines private _send_jsonrpc_request(method, params, *, connect_timeout=5.0, read_timeout=30.0). It imports iai_mcp._ipc.open_ipc_connection, uses socket override/default, custom-store guard, sends JSON-RPC newline, reads reply, returns None on connection/read failures, does not directly open store or activate daemon. Canonical cli directory only; residual ~li directory also matched but was not touched. Diagnostic reuse of private helper is not a commitment to production API.
+
+## Exact resume point — next operator action
+
+Use a fresh PowerShell window; keep any existing healthy Ollama/gateway state as-is, but do not start them merely for this daemon-only test. Before startup, collect prior Scheduled Task result and log metadata (no log contents or tokens), because a new run may overwrite last-result evidence. Start daemon once via vendor command; verify ok: True, then immediately execute RPC in same window. If not ready, stop the test and inspect startup evidence. Do not continuously restart or force it to stay alive.
+
+```powershell
+$Base = "$env:LOCALAPPDATA\hermes\profiles\companion\iai\venv\Scripts"
+$MCP = Join-Path $Base "iai-mcp.exe"
+$Python = Join-Path $Base "python.exe"
+Get-ScheduledTaskInfo -TaskName "iai-mcp-daemon" |
+    Select-Object LastRunTime, LastTaskResult
+Get-ChildItem "$env:USERPROFILE\.iai-mcp\logs" -File |
+    Sort-Object LastWriteTime -Descending |
+    Select-Object -First 10 Name, Length, LastWriteTime
+& $MCP daemon status
+# Only if not running:
+& $MCP daemon start
+Start-Sleep -Seconds 5
+& $MCP daemon status
+```
+
+Only after authenticated status succeeds:
+
+```powershell
+@'
+import json
+import time
+from iai_mcp.cli import _send_jsonrpc_request
+cue = "Orion Hermes gateway startup behavior"
+started = time.monotonic()
+response = _send_jsonrpc_request(
+    "memory_recall", {"cue": cue, "limit": 3},
+    connect_timeout=5.0, read_timeout=30.0,
+)
+print(f"Elapsed: {time.monotonic()-started:.3f}s")
+if response is None:
+    print("RPC_STATUS: NO_RESPONSE")
+elif "error" in response:
+    print("RPC_STATUS: ERROR")
+    print(json.dumps(response["error"], indent=2))
+else:
+    print("RPC_STATUS: RESPONSE_RECEIVED")
+    print(json.dumps(response, indent=2, ensure_ascii=True))
+'@ | & $Python -
+& $MCP daemon status
+```
+
+Inspect raw result locally; share only sanitized relevance/score/count/error evidence and non-sensitive excerpts. Do not commit raw memories. Retrieval may produce ordinary telemetry. Relevant results -> isolate hook/payload/rendering; irrelevant/empty -> investigate daemon ranking/scope before adapter repair; error/no response -> inspect IPC/lifecycle, not ranking. Timing includes connect/read; compare only provisionally to vendor 0.8s accelerator. Record before/after status and actual result.
+
+## Upstream research leads
+
+Earlier session researched issue trackers/comments and releases. These are pointers to re-open/verify before making implementation claims, not exact-version proof or a confirmed fix:
+- iai [#85](https://github.com/CodeAbra/iai-personal-memory-engine/issues/85) semantic recall ranking/candidate selection (original benchmark headline numbers later withdrawn; do not rely on them).
+- iai [#109](https://github.com/CodeAbra/iai-personal-memory-engine/issues/109), [#113](https://github.com/CodeAbra/iai-personal-memory-engine/issues/113) Windows IPC/boot compatibility; [discussion #66](https://github.com/CodeAbra/iai-personal-memory-engine/discussions/66) Hermes capture/recall history.
+- Hermes [#83281](https://github.com/NousResearch/hermes-agent/issues/83281) nested shell-hook payload; [#61806](https://github.com/NousResearch/hermes-agent/issues/61806) / [#84342](https://github.com/NousResearch/hermes-agent/issues/84342) shell-hook registration; [#23140](https://github.com/NousResearch/hermes-agent/issues/23140) gateway hook investigation; [#145968](https://github.com/NousResearch/hermes-agent/issues/145968) multiplexed memory-provider isolation (different integration).
+- No exact upstream solution for this installed combination established; exact tagged files and some filtered issue pages not accessible during earlier research. Installed source is authoritative for current local behavior.
+
+## Open gates and stop boundaries
+
+Manual daemon startup PASS today; daemon connectivity PASS at earlier snapshots; direct daemon-only recall with running daemon PENDING; automatic historical recall NOT ACCEPTED; demand wake NOT REQUALIFIED; normal hibernation vs unexpected exit UNKNOWN; persistent TRANSITIONING meaning UNKNOWN; capture end-to-end NOT REQUALIFIED; shared gateway HUD and manual-off topology acceptance separate.
+
+After RPC isolation, verify actual hook payload/response with bounded metadata, then decide whether a minimal Windows adapter correction using existing native transport/rendering is necessary. Preserve daemon-independent recall and demand-wake as distinct tests. Prefer upstream ownership; no new memory engine, permanent supervisor, or speculative repair. No reinstall/upgrade, migration, reindex, hook change, task change, token disclosure, login triggers, PR merge, or deployment authorized. No such changes were made in this diagnostic session; manual daemon startup and ordinary conversations are intentional runtime actions, not read-only filesystem guarantees. Last observed daemon stopped; no additional shutdown or runtime action performed at handoff.
