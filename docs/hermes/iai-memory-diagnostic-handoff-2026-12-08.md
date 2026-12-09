@@ -102,3 +102,15 @@ Earlier session researched issue trackers/comments and releases. These are point
 Manual daemon startup PASS today; daemon connectivity PASS at earlier snapshots; direct daemon-only recall with running daemon PENDING; automatic historical recall NOT ACCEPTED; demand wake NOT REQUALIFIED; normal hibernation vs unexpected exit UNKNOWN; persistent TRANSITIONING meaning UNKNOWN; capture end-to-end NOT REQUALIFIED; shared gateway HUD and manual-off topology acceptance separate.
 
 After RPC isolation, verify actual hook payload/response with bounded metadata, then decide whether a minimal Windows adapter correction using existing native transport/rendering is necessary. Preserve daemon-independent recall and demand-wake as distinct tests. Prefer upstream ownership; no new memory engine, permanent supervisor, or speculative repair. No reinstall/upgrade, migration, reindex, hook change, task change, token disclosure, login triggers, PR merge, or deployment authorized. No such changes were made in this diagnostic session; manual daemon startup and ordinary conversations are intentional runtime actions, not read-only filesystem guarantees. Last observed daemon stopped; no additional shutdown or runtime action performed at handoff.
+
+## 2026-12-09 continuation — independent #84 source verification
+
+Owner supplied the following Lyra verification report; recorded as reported evidence, not independently rerun by this agent. PR #84 remains open/draft/unmerged at the reported head (confirmed via GitHub metadata).
+
+- Exact head: `d3a320faacc06f19f85b181bc47c1556a9b8f99a`; reported tree: `58b0a8c3350d4c72bafda61eafb2ed689500339f`.
+- Independent cloud rerun: Linux, Python 3.12.16, Node 24.22.3, pinned clean checkout. 486 passed, 10 Windows-specific vault tests skipped: HUD 206; DC-02 51; vault 148 passed + 10 skipped; operator 36; Node browser logic 45.
+- HUD integration used a fake Hermes gateway for Companion routing and streaming. Browser logic tests are not live browser smoke. No real Hermes/iai runtime or user memory accessed.
+- Existing [Windows CI exact-head source job](https://github.com/S-Pillow/orion-personal-ai/actions/runs/47835463918/job/146685088920) reported passed, including native PowerShell syntax checks; not independently rerun by Lyra.
+- Disposition: source verification reported PASS only. Live Windows operation, real distinct-key routing, live HUD, ambient recall, and shared gateway ownership/manual-off when Orion itself starts the host remain unverified. Keep #84 draft; #83 remains separate.
+
+**Resume status:** owner confirms the previous handoff steps have NOT yet been completed. The next action remains the authenticated daemon-only RPC probe above, not a new Hermes conversation or #84's optional iai CLI recall (which can fall back to the store). Prior NO_RESPONSE was with daemon stopped; no semantic ranking conclusion follows. Record sanitized observations only; no raw memory or credentials. No implementation, deployment, dependency promotion, or merge authorized by this note.
