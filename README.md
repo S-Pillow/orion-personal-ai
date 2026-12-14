@@ -24,6 +24,16 @@ The accepted **manual-off** lifecycle model remains unchanged:
 
 Historical Docker/s6/JARVIS implementation records remain useful provenance but are not the controlling native-Windows path.
 
+## Companion experience planning extension (2026-12-14)
+
+Owner-approved planning direction, recorded as a candidate v2.10 requirements delta; the approved v2.9 DOCX remains controlling. See:
+
+- [Candidate PRD delta](docs/prd/orion-master-prd-v2.10-companion-experience-delta.md)
+- [Companion experience implementation roadmap](docs/planning/companion-experience-roadmap-2026-12-14.md)
+- [Reference-project register](docs/planning/reference-project-register.md)
+
+Current December diagnostic resume point is [PR #85](https://github.com/S-Pillow/orion-personal-ai/pull/85): authenticated daemon-only iai recall probe. PRs #83 and #84 remain separate startup/shared-gateway candidates. The v0.22.5 pre-install narrative below is historical: merged PR #81 records its Nov 1 production cutover; the newer installed candidate requires separate qualification. Phase 5 reconnect/hydration is already closed through P5-03C and Phase 6 scheduler ownership is established. Do not reopen accepted work or duplicate ticket identifiers. JOEL is a selective UX reference, not a dependency; all new implementation remains separately gated.
+
 ## Current status
 
 ### Active Hermes v0.22.5 controlled migration — PRE-INSTALL QUALIFICATION
