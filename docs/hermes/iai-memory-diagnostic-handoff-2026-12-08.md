@@ -129,3 +129,14 @@ Operator completed the exact pending RPC probe. Sanitized evidence only; raw mem
 - Next bounded discriminator: one daemon-only alternate cue using historical decision terminology rather than earlier diagnostic wording, no additional Hermes chat, report ranks/score/source classes only. Then inspect actual hook context and renderer/limit behavior; avoid broad source re-discovery. Preserve approved memory authority and no-fallback isolation. No implementation or dependency promotion.
 
 Disposition: prior daemon-only RPC PENDING superseded by PASS for observed query; retrieval relevance and automatic injection NOT accepted. Current breakpoint is alternate-cue ranking control plus bounded hook-output verification.
+
+## 2026-12-14 — alternate-cue retrieval control
+
+Same native RPC method and requested limit 3, alternate cue using manual-off / disabled LogonTrigger / one-shot operator / vendor persistence terminology. Response 0.094s, 20 hits. Daemon remained authenticated ok True, SLEEP, uptime 255.330881s, version 3.3.0, ANN counters zero. Both queries passed native retrieval. Timing difference is observational, not a controlled cache/performance benchmark.
+
+- Rank 1 system cluster summary (1.121, tier x1.5, salience x1.05); rank 2 actual historical decision (1.002); rank 3 supporting architecture (0.942).
+- Previously first-ranked failed assistant response moved to rank 11 (0.766). Other diagnostic exchanges still compete. Cue sensitivity established for these two samples, not population-wide ranking defect or cause of original ambient failure.
+- Ranks 12–20 were score-zero pending-recency records, several unrelated. This suggests extra result categories beyond semantic ranking; exact limit/expansion semantics remain unverified. No pruning or ranking changes authorized.
+- Full session IDs in observed RPC records exceed 64 characters; Python adapter filenames use sanitized/truncated identifiers. Earlier filename-length observation alone does not establish collision or mismatch. Verify state scope against original full IDs when inspecting cache behavior.
+
+**Next diagnostic breakpoint:** stop repeating semantic searches. Inspect installed Hermes shell-hook dispatch and context-consumption code for pre_llm_call, then bounded direct recall-hook output verification (first-turn and relevant cached per-turn, using sanitized metadata only). Distinguish actual injected context from hook output and model self-report. No new capture-producing conversations solely for ranking comparison. Daemon demand wake and process-absent recall remain separate unqualified gates. No raw memories, session IDs, credentials, or runtime modifications committed.
