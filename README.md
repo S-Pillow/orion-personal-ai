@@ -26,29 +26,19 @@ Historical Docker/s6/JARVIS implementation records remain useful provenance but 
 
 ## Current status
 
-### Active Hermes v0.22.5 controlled migration — PRE-INSTALL QUALIFICATION
+### Current dependency and memory recovery checkpoint — 2026-12-14
 
-PR #81 is the active controlled-migration path from the accepted production Hermes `0.20.6` / `v2026.8.27` / `5fc308a70719a83cccdbba4c0e39c23f5a8239d5` baseline toward exact upstream Hermes `v0.22.5` at `bf0203a794a07aac3ff764972ab9087baa4e4f4e`.
+The November 1 Hermes v0.22.5 controlled migration is **PASS / CLOSED** (PR #81). Last accepted Hermes cutover: exact upstream release commit `bf0203a794a07aac3ff764972ab9087baa4e4f4e`, with qualified Orion compatibility delta. Historical v0.20.6 and iai 3.0.8 Phase 0/1 evidence remains intact. Actual reported installed candidates are Hermes 0.23.6 (local a6d60eda2aa6) and iai 3.3.0; neither is promoted by this checkpoint.
 
-Production has **not** been upgraded or cut over. The accepted `companion` runtime, iai ownership, model/provider configuration, and manual-off lifecycle remain authoritative.
+MEM-UTF8 (PR #87) merged and installed: exact-hash one-line recall hook serialization correction; isolated Linux/Windows and actual-adapter tests passed, both installed copies and ACLs verified, hook doctor valid JSON exit 0. Consent refresh, controlled shared-host restart and real attributable context injection remain pending. Native semantic retrieval works on tested cues; current-question relevance and lifecycle requalification are separate.
 
-Qualification completed so far:
+- [Current Windows continuation](docs/hermes/mem-utf8-windows-resume-2026-12-15.md)
+- [MEM-UTF8 qualification](docs/hermes/mem-utf8-serialization-qualification.md)
+- [Memory diagnostic history](docs/hermes/iai-memory-diagnostic-handoff-2026-12-08.md)
+- [Hermes v0.22.5 production closure](docs/hermes/hermes-v0225-production-cutover-2026-11-01.md)
+- [Hermes v1.0.3 dependency watch](docs/hermes/hermes-v103-dependency-watch-2026-12-14.md) — stable candidate research only, no upgrade authorized.
 
-- exact v0.22.5 source candidate + retained P4-04A/P6-03/P6-04A compatibility delta — **PASS**;
-- isolated standalone gateway contract v6 — **PASS WITH WINDOWS BIND-ENUMERATION LIMITATION**;
-- bounded startup timing diagnostic — **PASS**, HTTP-ready in **8.285 s**;
-- isolated session/profile resource contract v3 — **PASS**, HTTP-ready in **7.745 s**, Bearer auth + session create/get/patch/list/delete + scratch SQLite persistence/profile isolation proven with zero model/memory/STT/TTS provider calls.
-
-Current gate:
-
-- isolated P6-03 exact pre-repair `jobs.json` preservation + P6-04A durable `error_class` runtime contract — **UNRESOLVED AT COMMON CRON/ASYNCIO IMPORT BOUNDARY**. The phase-instrumented v2 harness proved both children fail before their P6 operations execute: importing `cron.jobs` or `cron.executions` reaches `cron.__init__ -> cron.scheduler -> cron.scheduler_delivery -> asyncio`, where `asyncio` raises `NameError: name 'base_events' is not defined`. v2's production health/static-config/PID and candidate-source postconditions passed. The next bounded oracle is `scripts/hermes_upgrade/v0225_windows_asyncio_import_diagnostic.py`; do not rerun the P6 functional harness until that diagnostic is reconciled.
-
-Canonical live status and resume point:
-
-- `docs/hermes/hermes-v0225-qualification-status.md`
-- `docs/hermes/hermes-v0225-controlled-migration.md`
-
-PR #81 remains draft, pre-install, and fail-closed. No blind `hermes update`, production cutover, profile reset, iai change, provider/model change, live model/STT/TTS qualification, second Hermes dashboard/web process, or PR merge is authorized by the completed sub-gates.
+PR #83 startup recovery and #84 shared-gateway compatibility remain separate draft candidates; live qualification outstanding. PR #86 companion experience roadmap remains separate planning. Do not reopen historical migration gates or blindly upgrade, reinstall, modify tasks, or add a parallel memory/gateway authority.
 
 ### Operator lifecycle + HUD launch-after-health — PASS / CLOSED (2026-10-29)
 
@@ -262,7 +252,7 @@ Hermes remains the authoritative reminder scheduler and durable job owner. Orion
 Current source checkpoint (verified 2026-10-10):
 
 - PR #58 merged the Phase 6 reminder foundation through P6-04A into `main` at `3c595a59f8ba6baa25bc3614ba6af76610834a24`;
-- the accepted Hermes baseline remains `v2026.8.27` / package `0.20.6` / commit `5fc308a70719a83cccdbba4c0e39c23f5a8239d5`, with separately qualified compatibility overlays;
+- the historical Phase 0/1 Hermes baseline was `v2026.8.27` / `0.20.6`; see the current dependency checkpoint above for later accepted cutover and observed candidates;
 - P6-05 is committed and source-qualified. The earlier correction checkpoint `b255aeb4a86daa2fc2a54688a2cae7a4b9ec9456` passed 41 reminder and 244 HUD Python tests;
 - [PR #59](https://github.com/S-Pillow/orion-personal-ai/pull/59) is the current main-based Stage B integration path for the qualified reminder CRUD/HUD. Its reported qualification includes 55 reminder tests, 258 HUD Python tests, 25 Node tests, and the reconnect and visual fixture gates;
 - PR #59 remains open. Its reminder workspace and adapter are not yet present on `main`; the earlier broad feature/preparation branches must not be merged as substitutes;
@@ -326,9 +316,9 @@ Do not duplicate these authorities for convenience.
 
 The last dedicated dependency-watch record was captured on 2026-09-09. It is historical evidence, not automatic authorization to upgrade anything.
 
-Accepted pins remain:
+Last accepted pins (distinct from observed installed candidates):
 
-- Hermes `v2026.8.27` / package `0.20.6`
+- Hermes `0.22.5` / exact `bf0203a794a07aac3ff764972ab9087baa4e4f4e` with qualified compatibility delta
 - iai `3.0.8`
 - installed Ollama observed during Phase 2A: `0.32.15`
 
@@ -385,13 +375,8 @@ Reference/code-donor fork. Reuse only proven patterns that still close a current
 
 ## Resume point
 
-- **Active engineering resume point: PR #81 Hermes v0.22.5 pre-install qualification.** Canonical status: `docs/hermes/hermes-v0225-qualification-status.md`.
-- Completed on the exact v0.22.5 candidate: source qualification; isolated gateway v6; startup diagnostic (8.285 s); session/profile v3 (7.745 s, authenticated session CRUD + durable scratch persistence/profile isolation).
-- Current unresolved gate: P6-03/P6-04A isolated runtime. v2 localized both children to the shared `cron` package -> `asyncio` import boundary before either P6 operation executes. Next oracle: `scripts/hermes_upgrade/v0225_windows_asyncio_import_diagnostic.py`; do not rerun the P6 functional harness first.
-- Production Hermes remains the accepted `0.20.6` / `v2026.8.27` / `5fc308a70719a83cccdbba4c0e39c23f5a8239d5` baseline; PR #81 does not authorize cutover.
-- **Operator lifecycle hardening and OR-LIFE-010 HUD launch-after-health are PASS / CLOSED.** Do not reopen the accepted ROCm 7.1, owned-descendant cleanup, or HUD ownership/reuse integration unless a material dependency/runtime change invalidates its evidence. Durable records: `docs/evidence/operator-lifecycle-acceptance-2026-10-28.md` and `docs/evidence/hud-launch-after-health-acceptance-2026-10-29.md`.
-- Orion is intentionally left **RUNNING** at HUD acceptance closure. Normal future operator use should continue through the installed Start Orion / Stop Orion desktop controls.
-- Phase 4 live voice and Phase 6 roadmap work remain separate from PR #81's migration qualification and must be revalidated from current GitHub/runtime state before action.
-- Persistent Goal Mode remains deferred and must not become a second autonomous runtime, scheduler, memory system, or approval path.
-
-Current shorthand: **production remains on accepted Hermes v0.20.6; PR #81 is actively qualifying exact v0.22.5 pre-install. Gateway/startup/session-resource isolation sub-gates have passed; P6-03/P6-04A functional runtime evidence is unresolved at a shared Windows cron/asyncio import boundary, and the import diagnostic is the next bounded oracle.**
+- **Active: MEM-UTF8 controlled Windows live acceptance.** Follow [continuation runbook](docs/hermes/mem-utf8-windows-resume-2026-12-15.md). No further isolated encoding investigation.
+- After live acceptance, decide on Hermes v1.0.3 (or newer verified stable) qualification before version-specific MEM-RECALL or #83/#84 implementation. MEM-RANK only with specific evidence.
+- PR #81 migration is closed; earlier pre-cutover documents are historical. Phase 0/1 acceptance is historical baseline, not new-version proof.
+- Operator lifecycle/HUD launch-after-health accepted historical checkpoint remains intact; current shared-gateway behavior needs version-specific qualification. Current runtime state must be observed, not inferred from historical closure.
+- Phase 4 live voice and Phase 6 work remain separate. Persistent Goal Mode remains deferred and must not become a second autonomous runtime or authority.
