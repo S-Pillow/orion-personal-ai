@@ -114,3 +114,18 @@ Owner supplied the following Lyra verification report; recorded as reported evid
 - Disposition: source verification reported PASS only. Live Windows operation, real distinct-key routing, live HUD, ambient recall, and shared gateway ownership/manual-off when Orion itself starts the host remain unverified. Keep #84 draft; #83 remains separate.
 
 **Resume status:** owner confirms the previous handoff steps have NOT yet been completed. The next action remains the authenticated daemon-only RPC probe above, not a new Hermes conversation or #84's optional iai CLI recall (which can fall back to the store). Prior NO_RESPONSE was with daemon stopped; no semantic ranking conclusion follows. Record sanitized observations only; no raw memory or credentials. No implementation, deployment, dependency promotion, or merge authorized by this note.
+
+## 2026-12-14 — authenticated daemon-only semantic recall evidence
+
+Operator completed the exact pending RPC probe. Sanitized evidence only; raw memory records, identifiers, conversation text and credentials are not included.
+
+- Prior Scheduled Task last run Dec 8 01:01:32 local, LastTaskResult 0. Daemon initially absent. This is evidence of a reported successful task exit, not definitive proof of its exit reason.
+- Vendor daemon start succeeded. Authenticated status ok True, version 3.3.0, FSM SLEEP, started 08:24:05 UTC, uptime 10.620677s. After recall: ok True, SLEEP, uptime 38.141568s. ANN pool counters zero before/after. SLEEP is a responding daemon state, not process-absent hibernation.
+- Existing private CLI RPC helper, method memory_recall, same historical gateway cue, limit 3: RESPONSE_RECEIVED; elapsed 1.172s, internal recall 1145.9ms, ANN path and exact authority reported used, concept cue, structural source overlay. No direct-store fallback in helper. Native authenticated retrieval PASS for this query.
+- Eight hits returned despite requested limit 3; teachback hit_count 8. Whether expansion is expected or limit semantics differ remains unresolved; do not assume violation.
+- Rank 1 (2.897) was a recent failed assistant recall response, with explicit x3.0 FTS boost; ranks 2–3 related historical material (1.155/1.118); rank 4 (1.084) actual accepted manual-off decision; rank 5 (1.065) governing architecture/lifecycle material; ranks 6–8 recent diagnostic question/failed responses (0.783/0.771/0.739). Relevant historical information exists and is retrievable; query-specific ranking concern confirmed. Captured diagnostic exchanges can compete with older decision records; causation of original ambient failure and general prevalence NOT established. No deletion, rank tuning, index rebuild or capture changes authorized.
+- One RPC duration exceeds Bash accelerator default 0.8s; not a benchmark or production timeout recommendation.
+- Earlier TRANSITIONING not reproduced in this sample; demand wake, clean hibernation, daemon-independent recall and raw Hermes injection remain separately pending.
+- Next bounded discriminator: one daemon-only alternate cue using historical decision terminology rather than earlier diagnostic wording, no additional Hermes chat, report ranks/score/source classes only. Then inspect actual hook context and renderer/limit behavior; avoid broad source re-discovery. Preserve approved memory authority and no-fallback isolation. No implementation or dependency promotion.
+
+Disposition: prior daemon-only RPC PENDING superseded by PASS for observed query; retrieval relevance and automatic injection NOT accepted. Current breakpoint is alternate-cue ranking control plus bounded hook-output verification.
