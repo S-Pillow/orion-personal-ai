@@ -37,6 +37,7 @@ BRIDGE_VERSION = "2a-0.3-p5-03a2"
 DEFAULT_BIND_HOST = "127.0.0.1"
 DEFAULT_BIND_PORT = 8765
 DEFAULT_HERMES_URL = "http://127.0.0.1:8642"
+DEFAULT_HERMES_PROFILE = "companion"
 MAX_REQUEST_BYTES = 128 * 1024
 MAX_PROXY_BYTES = 2 * 1024 * 1024
 MAX_SSE_FRAME_BYTES = 512 * 1024
@@ -74,6 +75,8 @@ class BridgeState:
     api_key: str
     ui_cookie: str
     static_root: Path
+    # Empty only for legacy isolated test fixtures. Published Orion always targets companion.
+    hermes_profile: str = ""
 
 
 def _is_loopback_host(host: str) -> bool:
@@ -140,6 +143,15 @@ class HermesClient:
     def __init__(self, state: BridgeState):
         self.state = state
 
+    def _profile_path(self, path: str) -> str:
+        if not path.startswith("/") or path.startswith("//"):
+            raise BridgeConfigError("Invalid upstream Hermes route")
+        if self.state.hermes_profile == DEFAULT_HERMES_PROFILE:
+            return "/p/companion" + path
+        if self.state.hermes_profile == "":
+            return path  # legacy isolated test fixtures only
+        raise BridgeConfigError("Unsupported Hermes profile")
+
     def _connection(self, timeout: float = 10.0) -> http.client.HTTPConnection:
         return http.client.HTTPConnection(self.state.target.host, self.state.target.port, timeout=timeout)
 
@@ -166,7 +178,7 @@ class HermesClient:
 
         conn = self._connection(timeout)
         try:
-            conn.request(method, path, body=payload, headers=headers)
+            conn.request(method, self._profile_path(path), body=payload, headers=headers)
             response = conn.getresponse()
             content_type = response.getheader("Content-Type", "application/octet-stream")
             data = response.read(MAX_PROXY_BYTES + 1)
@@ -194,7 +206,7 @@ class HermesClient:
             "Content-Length": str(len(payload)),
         }
         try:
-            conn.request("POST", path, body=payload, headers=headers)
+            conn.request("POST", self._profile_path(path), body=payload, headers=headers)
             return conn, conn.getresponse()
         except Exception:
             conn.close()
@@ -798,6 +810,9 @@ def build_state(args: argparse.Namespace) -> BridgeState:
     if not (1 <= args.port <= 65535):
         raise BridgeConfigError("Invalid bridge port")
     target = parse_hermes_target(args.hermes_url)
+    profile = getattr(args, "hermes_profile", DEFAULT_HERMES_PROFILE)
+    if profile != DEFAULT_HERMES_PROFILE:
+        raise BridgeConfigError("Orion HUD may target only the companion profile")
     env_path = Path(args.hermes_env).expanduser() if args.hermes_env else None
     key = load_hermes_api_key(env_path)
     static_root = Path(__file__).resolve().parent / "static"
@@ -806,6 +821,7 @@ def build_state(args: argparse.Namespace) -> BridgeState:
         api_key=key,
         ui_cookie=secrets.token_urlsafe(32),
         static_root=static_root,
+        hermes_profile=profile,
     )
 
 
@@ -814,6 +830,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--host", default=DEFAULT_BIND_HOST)
     parser.add_argument("--port", type=int, default=DEFAULT_BIND_PORT)
     parser.add_argument("--hermes-url", default=DEFAULT_HERMES_URL)
+    parser.add_argument("--hermes-profile", default=DEFAULT_HERMES_PROFILE, choices=(DEFAULT_HERMES_PROFILE,))
     parser.add_argument(
         "--hermes-env", default="", help="Optional path to COMPANION .env"
     )
@@ -830,7 +847,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     print(f"Orion HUD Phase 2A: http://{args.host}:{args.port}")
-    print(f"Hermes target: http://{state.target.host}:{state.target.port}")
+    print(f"Hermes target: http://{state.target.host}:{state.target.port}/p/{state.hermes_profile}/")
     print(f"Hermes credentials available: {bool(state.api_key)}")
     print("Lifecycle authority: NONE (foreground bridge only)")
     try:
