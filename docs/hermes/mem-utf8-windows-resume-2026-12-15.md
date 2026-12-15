@@ -1,6 +1,6 @@
 # MEM-UTF8 — Windows continuation runbook (next operator session)
 
-Checkpoint 2026-12-14: source merge, native qualification, both installed copies, ACL verification and installed hook doctor execution PASS. Consent timestamp refresh and actual conversation context delivery NOT ACCEPTED yet. Owner authorized repository-side completion and controlled local installation/acceptance. No workstation control available to remote reviewer. Do not repeat isolated encoding tests, reinstall the correction, or upgrade either dependency.
+**HISTORICAL PROCEDURE — execution completed 2026-12-15. MEM-UTF8 ACCEPTED / CLOSED.** Do not rerun these steps by default. See [actual acceptance evidence](mem-utf8-serialization-qualification.md). The executed procedure included manual-off trigger drift correction in Task Scheduler UI, consent refresh, on-demand restart with unchanged corrected task XML, provider-offline Test A and successful daemon-running Test B. Provider readiness must be verified before submitting any live turn; unavailable detection must match the full `[iai-mcp memory: UNAVAILABLE]` marker. Remaining daemon-absent recall and demand-wake gates are separate.
 
 Read [qualification record](mem-utf8-serialization-qualification.md) and [diagnostic history](iai-memory-diagnostic-handoff-2026-12-08.md) only as needed. Older pending gates in those records are historical.
 
