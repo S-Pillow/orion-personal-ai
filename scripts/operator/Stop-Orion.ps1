@@ -8,7 +8,7 @@ $ErrorActionPreference = "Stop"
 
 $stateRoot = Join-Path $env:LOCALAPPDATA "Orion\operator"
 $statePath = Join-Path $stateRoot "launcher-session.json"
-$hermesHealthUri = "http://127.0.0.1:8642/health"
+$hermesHealthUri = "http://127.0.0.1:8642/p/companion/health"
 $hudHelperPath = Join-Path $PSScriptRoot "Hud-Operator.ps1"
 $utf8NoBom = [Text.UTF8Encoding]::new($false)
 
@@ -386,22 +386,42 @@ try {
         throw "Hermes executable was not found on PATH."
     }
 
-    Write-Host "Hermes COMPANION: stopping"
-    & $hermesCommand.Source -p companion gateway stop
-    $stopExitCode = $LASTEXITCODE
-
-    if (-not (Wait-HermesDown -TimeoutSeconds $HermesStopTimeoutSeconds)) {
-        throw "Hermes API is still reachable after $HermesStopTimeoutSeconds seconds."
-    }
-
-    if ($stopExitCode -ne 0) {
-        Write-Host "Hermes stop returned exit code $stopExitCode, but the API is confirmed down."
-    }
-    else {
-        Write-Host "Hermes COMPANION: stopped"
-    }
-
     $sessionState = Read-OrionSessionState
+    $task = Get-OrionGatewayTask
+    if (Test-DirectHttpEndpoint -Uri $script:HermesHostUri) {
+        $identity = Get-OrionGatewayIdentity
+        $hostOwned = $sessionState -and $sessionState.PSObject.Properties.Name -contains 'ownedGateway' -and
+            $sessionState.ownedGateway -eq $identity
+        if ($hostOwned) {
+            $gateway = Get-Content "$env:LOCALAPPDATA\hermes\gateway_state.json" -Raw | ConvertFrom-Json
+            if ($gateway.gateway_state -ne 'running' -or $gateway.active_agents -ne 0 -or
+                $gateway.served_profiles -notcontains 'default' -or
+                @($gateway.served_profiles | Where-Object { $_ -notin 'default','companion' }).Count -or
+                (Get-OrionGatewayIdentity) -ne $identity) {
+                throw "Shared host has active work or additional profiles. Retry after reconciliation."
+            }
+            & $hermesCommand.Source -p default gateway stop
+            if ($LASTEXITCODE -ne 0 -or (Test-DirectHttpEndpoint -Uri $script:HermesHostUri)) {
+                throw "Owned gateway stop was not confirmed."
+            }
+        }
+        elseif (!(Test-Path -LiteralPath $script:CompanionParked)) {
+            & $hermesCommand.Source -p companion gateway stop
+            if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $script:CompanionParked)) {
+                throw "Could not confirm COMPANION park on the pre-existing host."
+            }
+        }
+    }
+    elseif ($task.State -ne "Ready" -or (Get-NetTCPConnection -LocalPort 8642 -State Listen -ErrorAction SilentlyContinue)) {
+        throw "Gateway status is ambiguous. Retaining launcher state."
+    }
+    if (!(Wait-HermesDown -TimeoutSeconds $HermesStopTimeoutSeconds)) {
+        throw "COMPANION is still reachable after $HermesStopTimeoutSeconds seconds."
+    }
+    if ($task.State -eq "Running" -and !$hostOwned -and (Get-OrionGatewayIdentity) -ne $identity) {
+        throw "Shared host changed during park. Retaining launcher state."
+    }
+    $null = Get-OrionGatewayTask
     Stop-OrionOwnedHudBridge -SessionState $sessionState
 
     if ($null -eq $sessionState) {
@@ -474,7 +494,7 @@ try {
 
     Write-Host ""
     Write-Host "ORION STOPPED"
-    Write-Host "Hermes API: down"
+    Write-Host "Hermes COMPANION API: down"
     Write-Host "iai remains under its vendor idle/HIBERNATION lifecycle."
     exit 0
 }

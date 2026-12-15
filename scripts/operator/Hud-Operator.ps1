@@ -5,6 +5,41 @@ $script:OrionHudUrl = "http://127.0.0.1:8765/"
 $script:OrionHudPort = 8765
 $script:OrionHudServerPrefix = "OrionHUD/2A"
 $script:OrionHudTitleMarker = "<title>Orion // Personal AI Companion</title>"
+$script:HermesHostUri = "http://127.0.0.1:8642/health"
+$script:CompanionParked = Join-Path $env:LOCALAPPDATA "hermes\profiles\companion\gateway.parked"
+
+function Get-OrionGatewayIdentity {
+    # Verify the listener against the default host, never a stale named-profile PID.
+    $root = Join-Path $env:LOCALAPPDATA "hermes"
+    $gateway = Get-Content -LiteralPath (Join-Path $root "gateway_state.json") -Raw | ConvertFrom-Json
+    $listeners = @(Get-NetTCPConnection -LocalPort 8642 -State Listen -ErrorAction Stop)
+    $process = Get-CimInstance Win32_Process -Filter "ProcessId = $([int]$gateway.pid)" -ErrorAction Stop
+    $parent = Get-CimInstance Win32_Process -Filter "ProcessId = $([int]$process.ParentProcessId)" -ErrorAction Stop
+    $launcher = Join-Path $root "gateway-service\Hermes_Gateway.vbs"
+    if ($listeners.Count -ne 1 -or $listeners[0].LocalAddress -ne "127.0.0.1" -or
+        $listeners[0].OwningProcess -ne $gateway.pid -or !$process -or
+        !$parent -or $parent.Name -ne "wscript.exe" -or
+        $parent.CreationDate -gt $process.CreationDate -or
+        $parent.CommandLine -notmatch ([regex]::Escape($launcher) + '"?\s*$') -or
+        !$process.ExecutablePath.StartsWith("$root\tools\", [StringComparison]::OrdinalIgnoreCase) -or
+        $process.CommandLine -notmatch 'hermes_cli\.main\s+gateway\s+run\b') {
+        throw "Cannot verify shared Hermes listener ownership."
+    }
+    return "$($process.ProcessId)/$($parent.CreationDate.ToUniversalTime().Ticks)/$($process.CreationDate.ToUniversalTime().Ticks)"
+}
+
+function Get-OrionGatewayTask {
+    $tasks = @(Get-ScheduledTask -TaskPath "\" -TaskName "Hermes_Gateway" -ErrorAction Stop)
+    $launcher = Join-Path $env:LOCALAPPDATA "hermes\gateway-service\Hermes_Gateway.vbs"
+    if ($tasks.Count -ne 1 -or !$tasks[0].Settings.Enabled -or !$tasks[0].Settings.AllowDemandStart -or
+        @($tasks[0].Actions).Count -ne 1 -or
+        (Split-Path -Leaf $tasks[0].Actions[0].Execute) -ne 'wscript.exe' -or
+        $tasks[0].Actions[0].Arguments -ne ('//B //Nologo "' + $launcher + '"') -or
+        @($tasks[0].Triggers | Where-Object { $_.Enabled }).Count -ne 0) {
+        throw "Hermes_Gateway must allow demand start with login triggers disabled."
+    }
+    return $tasks[0]
+}
 
 function Test-OrionHudEndpoint {
     param(
@@ -89,9 +124,10 @@ function Get-OrionHudListenerPid {
 }
 
 function Resolve-OrionHudPython {
-    $python = Get-Command "python.exe" -CommandType Application -ErrorAction SilentlyContinue
+    # An explicit .exe can match multiple installations. Follow PATH order.
+    $python = Get-Command "python.exe" -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($null -eq $python) {
-        $python = Get-Command "python" -CommandType Application -ErrorAction SilentlyContinue
+        $python = Get-Command "python" -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     }
     if ($null -eq $python) {
         throw "Python 3.11+ was not found on PATH for the Orion HUD bridge."

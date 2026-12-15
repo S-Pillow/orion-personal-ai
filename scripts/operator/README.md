@@ -4,16 +4,20 @@ These scripts implement the accepted manual-off operator lifecycle under Orion M
 
 ## Files
 
-- `Start-Orion.ps1` — one-shot launcher. Ensures Ollama is available, starts Hermes profile `companion` through the supported Hermes gateway command, waits for direct loopback API health, then verifies/reuses or starts the accepted loopback HUD and opens it in the default browser before exiting.
-- `Stop-Orion.ps1` — one-shot shutdown. Stops Hermes profile `companion` through the supported Hermes gateway command, confirms the API is down, stops only an identity-matched HUD bridge that this Orion launcher session started, stops Ollama only when the current Orion launcher session owns the recorded Ollama process, and exits. iai is not killed; it remains under its vendor idle/HIBERNATION lifecycle.
+- `Start-Orion.ps1` checks Ollama, reuses the shared host or starts the registered `Hermes_Gateway` task on demand, and unparks COMPANION if needed. It verifies the host listener and `/p/companion/health` before opening the loopback HUD. The bridge uses only the COMPANION key on prefixed routes.
+- `Stop-Orion.ps1` stops the matching Orion-started host when idle and serving only the expected profiles. On a pre-existing host it requests a COMPANION park. It verifies the COMPANION endpoint goes down and cleans up only owned HUD and Ollama processes. iai remains under its own lifecycle.
 - `Hud-Operator.ps1` — shared operator-only HUD process helper. It verifies the Orion HUD identity on `127.0.0.1:8765`, starts the installed bridge when needed, records exact process identity for owned HUD instances, opens the verified HUD URL, and permits Stop Orion to terminate only the recorded still-matching owned bridge process.
 - `Install-Orion-Desktop-Shortcuts.ps1` — installs the one-shot scripts, HUD helper, and accepted HUD runtime under `%LOCALAPPDATA%\Orion`, then creates `Start Orion` / `Stop Orion` desktop shortcuts using `-ExecutionPolicy Bypass` for the launcher process only.
 
 ## Current lifecycle behavior
 
+For a local check without opening a browser, run `pwsh -NoProfile -File .\Start-Orion.ps1 -NoBrowser` from the installed operator directory. This still runs the normal health, ownership and HUD launch checks. The default continues to open the HUD. Use `pwsh -NoProfile -File .\Stop-Orion.ps1` to stop. Keep the current execution policy.
+
+The shared-host path expects the reviewed Windows installation under `%LOCALAPPDATA%\hermes`, one WScript task action and the vendor launcher. It compares the loopback listener, host PID, interpreter, command and parent launcher, storing process creation times with the PID. The launcher never claims a host it found running without a matching session. Resolve a changed task or ambiguous identity before retrying. Neither HTTP health nor a successful Start proves memory availability.
+
 - Orion remains manual-off by default. These controls do not install login persistence or create an Orion lifecycle supervisor.
 - Local loopback health checks bypass configured HTTP proxies explicitly. This prevents host proxy settings from turning a healthy `127.0.0.1` Ollama, Hermes, or HUD endpoint into a false failure.
-- `Start-Orion.ps1` polls observable health instead of relying on a fixed sleep. The default Ollama health window is 60 seconds, Hermes health window is 30 seconds, and HUD health window is 15 seconds.
+- `Start-Orion.ps1` polls observable health. The default Ollama health window is 60 seconds, each Hermes health window is 90 seconds, and the HUD health window is 15 seconds.
 - On the current Orion Windows workstation, Orion-started Ollama is launched with the process-local `OLLAMA_LLM_LIBRARY=rocm_v7_1` selection. This bypasses unsuitable backend autodetection for the AMD Radeon RX 9070 XT while leaving the parent PowerShell environment unchanged immediately after `Start-Process` returns.
 - The ROCm selection applies only when Orion itself launches `ollama serve`. If Ollama is already healthy before Start Orion, the launcher does not replace, restart, or reconfigure that pre-existing provider.
 - The launcher records the known Ollama library in `launcher-session.json` when it launched or inherited a prior Orion-owned session that already recorded the library. This is diagnostic provenance only; it does not transfer ownership.
@@ -30,7 +34,7 @@ These scripts implement the accepted manual-off operator lifecycle under Orion M
 - The validated descendant identities are persisted atomically to `launcher-session.json` before the Ollama parent is terminated. A failed descendant cleanup therefore retains enough ownership evidence for a later Stop Orion invocation to retry cleanup even when the parent is already gone.
 - After the parent exits, valid descendants are given time to terminate naturally. A surviving descendant is revalidated immediately before termination and is stopped through its verified process handle only when PID, name, executable path, and creation identity still match the persisted pre-stop snapshot. Process-query failures fail Stop instead of being treated as proof of exit.
 - `Start-Orion.ps1` refuses to start a new Orion session while persisted Ollama descendant cleanup is pending. The operator must run Stop Orion again so the retained identities can be reconciled safely instead of overwriting them.
-- `launcher-session.json` is removed only after Hermes is down, any Orion-owned HUD bridge is handled, the Orion-owned Ollama parent is handled, and all persisted/fresh identity-matched Ollama descendants are confirmed gone.
+- `launcher-session.json` is removed only after COMPANION is down, any Orion-owned HUD bridge is handled, the Orion-owned Ollama parent is handled, and all persisted/fresh identity-matched Ollama descendants are confirmed gone.
 - The scripts do not directly start or stop `iai-mcp-daemon`; iai demand-wake, idle, and HIBERNATION behavior remain iai/Hermes-owned.
 
 ## ROCm 7.1 correction evidence
