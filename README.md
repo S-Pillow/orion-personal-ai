@@ -26,7 +26,13 @@ Historical Docker/s6/JARVIS implementation records remain useful provenance but 
 
 ## Current status
 
-### Current dependency and memory recovery checkpoint — 2026-12-15
+### Hermes 1.0.4 installed and accepted for this workstation — 2026-12-15
+
+See the [deployment, rollback and next memory checks](docs/hermes/hermes-v104-production-cutover-2026-12-15.md) and [PR #89](https://github.com/S-Pillow/orion-personal-ai/pull/89). The actual predecessor was stock 0.23.6. The current host serves default and COMPANION on one loopback listener with separate credentials. COMPANION completed a local turn with verified Unicode iai context. Start and Stop passed both host ownership cases. Manual startup remains in effect.
+
+**Memory availability remains conditional.** With daemon IPC absent the first turn reports UNAVAILABLE even with a session cache. Later-turn delivery uses available cached context and does not select it from the current question. The new diagnostic uses synthetic paths. MEM-UTF8 stays closed. Leave #83 and #84 separate.
+
+### Historical preflight checkpoint — 2026-12-15
 
 The November 1 Hermes v0.22.5 controlled migration is **PASS / CLOSED** (PR #81). Last accepted Hermes cutover: exact upstream release commit `bf0203a794a07aac3ff764972ab9087baa4e4f4e`, with qualified Orion compatibility delta. Historical v0.20.6 and iai 3.0.8 Phase 0/1 evidence remains intact. Actual reported installed candidates are Hermes 0.23.6 (local a6d60eda2aa6) and iai 3.3.0; neither is promoted by this checkpoint.
 
@@ -44,7 +50,7 @@ PR #83 startup recovery and #84 shared-gateway compatibility remain separate dra
 
 The native Windows manual-off Start Orion / Stop Orion lifecycle, including the accepted HUD launch-after-health behavior, is live-accepted on the real Orion workstation.
 
-Current accepted implementation checkpoint:
+October implementation checkpoint:
 
 `7465492a7daebb1bf2630f2687668e575177291b`
 
@@ -271,7 +277,7 @@ Default behavior is intentionally quiet:
 - Ollama off
 - iai wrapper absent unless vendor on-demand behavior needs it
 - iai daemon not login-started
-- the current shared `Hermes_Gateway` task remains registered with LogonTrigger disabled (historical companion-specific task baseline superseded in observed runtime; #83/#84 not yet accepted)
+- the shared `Hermes_Gateway` task remains registered for demand start with its LogonTrigger disabled
 - `iai-mcp-daemon` remains registered with LogonTrigger disabled
 - `Orion Host Idle Bridge` absent
 - Ollama Startup shortcut absent
@@ -281,9 +287,7 @@ iai remains vendor-managed and is intentionally not force-killed by Orion Stop.
 
 ## Operator controls and recovery note
 
-The currently accepted installed operator controls are the source-controlled one-shot scripts accepted through the 2026-10-29 HUD launch-after-health checkpoint:
-
-`7465492a7daebb1bf2630f2687668e575177291b`
+The [installed controls](scripts/operator/README.md) at `871446cddd14de424f7cf92b045634b04bac0319` extend the October checkpoint. Stop parks COMPANION on a pre-existing host and drains a verified Orion-started host when idle. Check session ownership before recovery.
 
 They include direct proxy-bypassing loopback health checks, process-local ROCm 7.1 selection for Orion-started Ollama on the accepted workstation, durable identity-checked cleanup of Orion-owned Ollama descendants, Windows PowerShell support for an empty first-use descendant list, verified HUD launch only after runtime health, durable Orion-owned HUD process identity, repeated-Start reuse, and preservation of verified pre-existing unowned HUDs.
 
@@ -314,13 +318,11 @@ Do not duplicate these authorities for convenience.
 
 ## Dependency posture
 
-The last dedicated dependency-watch record was captured on 2026-09-09. It is historical evidence, not automatic authorization to upgrade anything.
+The [December deployment record](docs/hermes/hermes-v104-production-cutover-2026-12-15.md) governs the workstation.
 
-Last accepted pins (distinct from observed installed candidates):
-
-- Hermes `0.22.5` / exact `bf0203a794a07aac3ff764972ab9087baa4e4f4e` with qualified compatibility delta
-- iai `3.0.8`
-- installed Ollama observed during Phase 2A: `0.32.15`
+- Hermes `1.0.4` at `3158e0779add50282a6fa69e16e4eb2a26a9a623` plus the [qualified delta](https://github.com/S-Pillow/orion-personal-ai/blob/4e0885f017940407f40eae1fe7a5cef68eb9c917/compat/hermes/v1.0.4-orion.patch).
+- iai `3.3.0` was already installed. Integration with a responsive daemon passed. The last separate full dependency acceptance remains `3.0.8`.
+- Ollama `0.32.15` and `qwen3.5-hermes:9b` unchanged, actual model completion verified.
 
 Any newer Hermes, iai, Ollama, model, or presentation dependency is a **candidate** until separately qualified under PRD v2.9. Do not replace an accepted dependency merely because a newer release exists.
 
@@ -375,8 +377,6 @@ Reference/code-donor fork. Reuse only proven patterns that still close a current
 
 ## Resume point
 
-- **MEM-UTF8 ACCEPTED / CLOSED (2026-12-15).** See [qualification and closure](docs/hermes/mem-utf8-serialization-qualification.md). Next: [Hermes 1.0.4 same-session controlled cutover](docs/hermes/hermes-v104-fast-cutover-2026-12-16.md); preserve separate daemon-absent recall/demand-wake and query-aware delivery gates. No further encoding investigation.
-- Hermes 1.0.4 is the selected stable candidate as of December 15 (recheck once before pinning). No mandatory 48-hour soak; targeted source and live gates with verified rollback. Then MEM-RECALL and reassess #83/#84; MEM-RANK only with specific evidence.
-- PR #81 migration is closed; earlier pre-cutover documents are historical. Phase 0/1 acceptance is historical baseline, not new-version proof.
-- Operator lifecycle/HUD launch-after-health accepted historical checkpoint remains intact; current shared-gateway behavior needs version-specific qualification. Current runtime state must be observed, not inferred from historical closure.
+- Review [#90](https://github.com/S-Pillow/orion-personal-ai/pull/90) for the patch and harness, then #89 for integration. The [Hermes cutover](docs/hermes/hermes-v104-production-cutover-2026-12-15.md) and [MEM-UTF8](docs/hermes/mem-utf8-serialization-qualification.md) are closed for the recorded scope.
+- Next is **MEM-RECALL**. Reproduce the missing IPC case with `scripts/iai/probe_hermes_recall_windows.py`. Test supported demand wake independently from a confirmed vendor HIBERNATION state. Then compare two unrelated synthetic cues through the native retrieval and delivery paths. Keep #83 and #84 separate. Defer ranking changes until retrieval evidence warrants them.
 - Phase 4 live voice and Phase 6 work remain separate. Persistent Goal Mode remains deferred and must not become a second autonomous runtime or authority.
