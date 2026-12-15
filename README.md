@@ -36,7 +36,7 @@ MEM-UTF8 (PR #87) merged and installed: exact-hash one-line recall hook serializ
 - [MEM-UTF8 qualification](docs/hermes/mem-utf8-serialization-qualification.md)
 - [Memory diagnostic history](docs/hermes/iai-memory-diagnostic-handoff-2026-12-08.md)
 - [Hermes v0.22.5 production closure](docs/hermes/hermes-v0225-production-cutover-2026-11-01.md)
-- [Hermes v1.0.3 dependency watch](docs/hermes/hermes-v103-dependency-watch-2026-12-14.md) — stable candidate research only, no upgrade authorized.
+- [Hermes v1.0.3 dependency watch](docs/hermes/hermes-v103-dependency-watch-2026-12-14.md) — historical candidate research, superseded by [1.0.4 cutover plan](docs/hermes/hermes-v104-fast-cutover-2026-12-16.md). No workstation upgrade executed.
 
 PR #83 startup recovery and #84 shared-gateway compatibility remain separate draft candidates; live qualification outstanding. PR #86 companion experience roadmap remains separate planning. Do not reopen historical migration gates or blindly upgrade, reinstall, modify tasks, or add a parallel memory/gateway authority.
 
@@ -271,7 +271,7 @@ Default behavior is intentionally quiet:
 - Ollama off
 - iai wrapper absent unless vendor on-demand behavior needs it
 - iai daemon not login-started
-- `Hermes_Gateway_companion` remains registered with LogonTrigger disabled
+- the current shared `Hermes_Gateway` task remains registered with LogonTrigger disabled (historical companion-specific task baseline superseded in observed runtime; #83/#84 not yet accepted)
 - `iai-mcp-daemon` remains registered with LogonTrigger disabled
 - `Orion Host Idle Bridge` absent
 - Ollama Startup shortcut absent
@@ -375,8 +375,8 @@ Reference/code-donor fork. Reuse only proven patterns that still close a current
 
 ## Resume point
 
-- **MEM-UTF8 ACCEPTED / CLOSED (2026-12-15).** See [qualification and closure](docs/hermes/mem-utf8-serialization-qualification.md). Next decision: target Hermes stable qualification versus current candidate; preserve separate daemon-absent recall/demand-wake and query-aware delivery gates. No further encoding investigation.
-- Decide on Hermes v1.0.3 (or newer verified stable) qualification before version-specific MEM-RECALL or #83/#84 implementation. MEM-RANK only with specific evidence.
+- **MEM-UTF8 ACCEPTED / CLOSED (2026-12-15).** See [qualification and closure](docs/hermes/mem-utf8-serialization-qualification.md). Next: [Hermes 1.0.4 same-session controlled cutover](docs/hermes/hermes-v104-fast-cutover-2026-12-16.md); preserve separate daemon-absent recall/demand-wake and query-aware delivery gates. No further encoding investigation.
+- Hermes 1.0.4 is the selected stable candidate as of December 15 (recheck once before pinning). No mandatory 48-hour soak; targeted source and live gates with verified rollback. Then MEM-RECALL and reassess #83/#84; MEM-RANK only with specific evidence.
 - PR #81 migration is closed; earlier pre-cutover documents are historical. Phase 0/1 acceptance is historical baseline, not new-version proof.
 - Operator lifecycle/HUD launch-after-health accepted historical checkpoint remains intact; current shared-gateway behavior needs version-specific qualification. Current runtime state must be observed, not inferred from historical closure.
 - Phase 4 live voice and Phase 6 work remain separate. Persistent Goal Mode remains deferred and must not become a second autonomous runtime or authority.
