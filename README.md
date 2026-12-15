@@ -26,13 +26,13 @@ Historical Docker/s6/JARVIS implementation records remain useful provenance but 
 
 ## Current status
 
-### Current dependency and memory recovery checkpoint — 2026-12-14
+### Current dependency and memory recovery checkpoint — 2026-12-15
 
 The November 1 Hermes v0.22.5 controlled migration is **PASS / CLOSED** (PR #81). Last accepted Hermes cutover: exact upstream release commit `bf0203a794a07aac3ff764972ab9087baa4e4f4e`, with qualified Orion compatibility delta. Historical v0.20.6 and iai 3.0.8 Phase 0/1 evidence remains intact. Actual reported installed candidates are Hermes 0.23.6 (local a6d60eda2aa6) and iai 3.3.0; neither is promoted by this checkpoint.
 
-MEM-UTF8 (PR #87) merged and installed: exact-hash one-line recall hook serialization correction; isolated Linux/Windows and actual-adapter tests passed, both installed copies and ACLs verified, hook doctor valid JSON exit 0. Consent refresh, controlled shared-host restart and real attributable context injection remain pending. Native semantic retrieval works on tested cues; current-question relevance and lifecycle requalification are separate.
+MEM-UTF8 (PR #87) merged and installed: exact-hash one-line recall hook serialization correction; isolated Linux/Windows and actual-adapter tests passed, both installed copies and ACLs verified, hook doctor valid JSON exit 0. Consent refresh, controlled shared-host restart, live Unicode-containing iai context delivery (2881 chars, five non-ASCII) and completed model response PASS. MEM-UTF8 ACCEPTED / CLOSED. Daemon-absent context reported UNAVAILABLE; daemon-independent recall and demand wake not requalified. Native semantic retrieval works on tested cues; current-question relevance and lifecycle requalification are separate.
 
-- [Current Windows continuation](docs/hermes/mem-utf8-windows-resume-2026-12-15.md)
+- [Historical Windows continuation procedure](docs/hermes/mem-utf8-windows-resume-2026-12-15.md)
 - [MEM-UTF8 qualification](docs/hermes/mem-utf8-serialization-qualification.md)
 - [Memory diagnostic history](docs/hermes/iai-memory-diagnostic-handoff-2026-12-08.md)
 - [Hermes v0.22.5 production closure](docs/hermes/hermes-v0225-production-cutover-2026-11-01.md)
@@ -375,8 +375,8 @@ Reference/code-donor fork. Reuse only proven patterns that still close a current
 
 ## Resume point
 
-- **Active: MEM-UTF8 controlled Windows live acceptance.** Follow [continuation runbook](docs/hermes/mem-utf8-windows-resume-2026-12-15.md). No further isolated encoding investigation.
-- After live acceptance, decide on Hermes v1.0.3 (or newer verified stable) qualification before version-specific MEM-RECALL or #83/#84 implementation. MEM-RANK only with specific evidence.
+- **MEM-UTF8 ACCEPTED / CLOSED (2026-12-15).** See [qualification and closure](docs/hermes/mem-utf8-serialization-qualification.md). Next decision: target Hermes stable qualification versus current candidate; preserve separate daemon-absent recall/demand-wake and query-aware delivery gates. No further encoding investigation.
+- Decide on Hermes v1.0.3 (or newer verified stable) qualification before version-specific MEM-RECALL or #83/#84 implementation. MEM-RANK only with specific evidence.
 - PR #81 migration is closed; earlier pre-cutover documents are historical. Phase 0/1 acceptance is historical baseline, not new-version proof.
 - Operator lifecycle/HUD launch-after-health accepted historical checkpoint remains intact; current shared-gateway behavior needs version-specific qualification. Current runtime state must be observed, not inferred from historical closure.
 - Phase 4 live voice and Phase 6 work remain separate. Persistent Goal Mode remains deferred and must not become a second autonomous runtime or authority.
