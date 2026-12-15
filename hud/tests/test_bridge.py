@@ -44,19 +44,20 @@ class FakeHermesHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):  # noqa: N802
         self._record()
-        if self.path == "/health":
+        path = self.path.removeprefix("/p/companion")
+        if path == "/health":
             self._send(200, {"status": "ok"})
-        elif self.path == "/health/detailed":
+        elif path == "/health/detailed":
             self._send(200, {"status": "ready", "readiness": {"checks": []}})
-        elif self.path == "/v1/capabilities":
+        elif path == "/v1/capabilities":
             self._send(200, {"features": {"run_stop": True, "run_approval": True, "session_chat_stream": True}})
-        elif self.path == "/api/sessions":
+        elif path == "/api/sessions":
             self._send(200, {"sessions": [{"id": "session_1", "title": "orion-hud-main"}]})
-        elif self.path == "/api/sessions/session_1/messages":
+        elif path == "/api/sessions/session_1/messages":
             self._send(200, {"messages": [{"role": "user", "content": "hello"}]})
-        elif self.path == "/v1/runs/run_1":
+        elif path == "/v1/runs/run_1":
             self._send(200, {"run_id": "run_1", "status": "running"})
-        elif self.path in ("/v1/skills", "/v1/toolsets", "/api/jobs"):
+        elif path in ("/v1/skills", "/v1/toolsets", "/api/jobs"):
             self._send(200, [])
         else:
             self._send(404, {"error": "not_found"})
@@ -65,11 +66,12 @@ class FakeHermesHandler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", "0"))
         raw = self.rfile.read(length)
         self._record(raw)
-        if self.path == "/api/sessions":
+        path = self.path.removeprefix("/p/companion")
+        if path == "/api/sessions":
             self._send(201, {"id": "session_1", "title": "orion-hud-main"})
-        elif self.path == "/v1/runs/run_1/stop":
+        elif path == "/v1/runs/run_1/stop":
             self._send(200, {"status": "stopping"})
-        elif self.path == "/v1/runs/run_1/approval":
+        elif path == "/v1/runs/run_1/approval":
             choice = json.loads(raw).get("choice")
             self._send(200, {
                 "object": "hermes.run.approval_response",
@@ -77,7 +79,7 @@ class FakeHermesHandler(BaseHTTPRequestHandler):
                 "choice": choice,
                 "resolved": 1,
             })
-        elif self.path == "/api/sessions/session_1/chat/stream":
+        elif path == "/api/sessions/session_1/chat/stream":
             frames = (
                 'event: run.started\ndata: {"run_id":"run_1","session_id":"session_1","seq":1}\n\n'
                 'event: assistant.delta\ndata: {"run_id":"run_1","delta":"hello","seq":2}\n\n'
@@ -129,6 +131,16 @@ class BridgeUnitTests(unittest.TestCase):
         target = bridge.parse_hermes_target("http://127.0.0.1:8642")
         self.assertEqual(target.host, "127.0.0.1")
         self.assertEqual(target.port, 8642)
+
+    def test_published_bridge_targets_companion(self):
+        args = bridge.parse_args([])
+        self.assertEqual(args.hermes_profile, "companion")
+        state = bridge.build_state(args)
+        self.assertEqual(state.hermes_profile, "companion")
+        with self.assertRaises(bridge.BridgeConfigError):
+            bad = bridge.parse_args([])
+            bad.hermes_profile = "default"
+            bridge.build_state(bad)
 
     def test_key_loader_reads_only_api_server_key(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -211,6 +223,33 @@ class BridgeIntegrationTests(unittest.TestCase):
         self.assertNotIn(b"test-secret", data)
         call = next(c for c in FakeHermesHandler.calls if c["path"] == "/v1/capabilities")
         self.assertEqual(call["authorization"], "Bearer test-secret")
+
+    def test_shared_gateway_routes_companion_with_companion_key(self):
+        self.fixture.orion.state.hermes_profile = "companion"
+        status, _, data = self.request("GET", "/api/orion/status", origin=False)
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(data)["hermes"]["online"])
+        self.assertTrue(any(c["path"] == "/p/companion/health" for c in FakeHermesHandler.calls))
+
+        status, _, data = self.request("GET", "/api/orion/capabilities", origin=False)
+        self.assertEqual(status, 200)
+        self.assertNotIn(b"test-secret", data)
+        matching = [c for c in FakeHermesHandler.calls if c["path"] == "/p/companion/v1/capabilities"]
+        self.assertEqual(len(matching), 1)
+        self.assertEqual(matching[0]["authorization"], "Bearer test-secret")
+        self.assertFalse(any(c["path"] == "/v1/capabilities" for c in FakeHermesHandler.calls))
+
+        status, _, _ = self.request("POST", "/api/orion/sessions", {"title": "routed"})
+        self.assertEqual(status, 201)
+        self.assertTrue(any(c["path"] == "/p/companion/api/sessions"
+                            for c in FakeHermesHandler.calls))
+
+        status, _, _ = self.request(
+            "POST", "/api/orion/sessions/session_1/chat/stream", {"input": "hello"}
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(any(c["path"] == "/p/companion/api/sessions/session_1/chat/stream"
+                            for c in FakeHermesHandler.calls))
 
     def test_create_session_is_narrowed_to_title(self):
         status, _, _ = self.request("POST", "/api/orion/sessions", {"title": "orion-hud-main", "danger": "ignored"})

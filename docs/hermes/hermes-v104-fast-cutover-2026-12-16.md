@@ -1,4 +1,7 @@
 # Hermes 1.0.4 fast cutover — December 16 resume
+
+> Historical plan. The owner subsequently authorized execution. The [December 15 production record](hermes-v104-production-cutover-2026-12-15.md) supersedes this proposed resume date, status and stop point.
+
 Status: PREPARED / NOT EXECUTED. Owner requested no 48-hour pre-update testing phase on December 15. Same-session evidence gates, not a clock-based soak. PRD v2.9 / Neutral AIPF v8.10.1 remain controlling. Local cutover requires operator execution/approval; no automated deployment implied.
 
 ## Target research (December 15)

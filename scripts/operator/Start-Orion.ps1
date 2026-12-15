@@ -1,8 +1,9 @@
 [CmdletBinding()]
 param(
-    [int]$HermesHealthTimeoutSeconds = 30,
+    [int]$HermesHealthTimeoutSeconds = 90,
     [int]$OllamaHealthTimeoutSeconds = 60,
-    [int]$HudHealthTimeoutSeconds = 15
+    [int]$HudHealthTimeoutSeconds = 15,
+    [switch]$NoBrowser
 )
 
 Set-StrictMode -Version Latest
@@ -107,9 +108,10 @@ function Write-OrionSessionState {
     Move-Item -LiteralPath $tmpPath -Destination $statePath -Force
 }
 
-$hermesHealthUri = "http://127.0.0.1:8642/health"
+$hermesHealthUri = "http://127.0.0.1:8642/p/companion/health"
 $ollamaHealthUri = "http://127.0.0.1:11434/api/tags"
 $ollamaStartedByOrion = $false
+$runtimeRecorded = $false
 $ollamaPid = $null
 $ollamaLibraryUsed = $null
 $ollamaStdoutPath = $null
@@ -230,24 +232,26 @@ try {
         throw "Hermes executable was not found on PATH."
     }
 
-    if (Test-DirectHttpEndpoint -Uri $hermesHealthUri) {
-        Write-Host "Hermes COMPANION: already running"
-    }
-    else {
-        Write-Host "Hermes COMPANION: starting"
-        & $hermesCommand.Source -p companion gateway start
-        if ($LASTEXITCODE -ne 0) {
-            throw "Hermes gateway start exited with code $LASTEXITCODE."
+    $task = Get-OrionGatewayTask
+    $ownedGateway = $null
+    $requestedAt = $null
+    if (!(Test-DirectHttpEndpoint -Uri $script:HermesHostUri)) {
+        if ($task.State -eq "Ready" -and !(Get-ListenerOwnerPid -Port 8642)) {
+            $requestedAt = [datetime]::UtcNow
+            Start-ScheduledTask -InputObject $task -ErrorAction Stop
         }
-
-        if (-not (Wait-DirectHttpEndpoint -Uri $hermesHealthUri -ExpectedUp $true -TimeoutSeconds $HermesHealthTimeoutSeconds)) {
-            throw "Hermes API did not become healthy within $HermesHealthTimeoutSeconds seconds."
+        if (!(Wait-DirectHttpEndpoint -Uri $script:HermesHostUri -ExpectedUp $true -TimeoutSeconds $HermesHealthTimeoutSeconds)) {
+            throw "The shared Hermes host did not become ready."
         }
-
-        Write-Host "Hermes COMPANION: ready"
     }
-
-    # Persist a recoverable runtime state before introducing HUD launch failure points.
+    $identity = Get-OrionGatewayIdentity
+    if (($requestedAt -and (Get-OrionGatewayTask).State -eq "Running" -and
+        [long]($identity.Split('/')[1]) -ge $requestedAt.Ticks) -or
+        ($priorState -and $priorState.PSObject.Properties.Name -contains 'ownedGateway' -and
+        $priorState.ownedGateway -eq $identity)) {
+        $ownedGateway = $identity
+    }
+    # Preserve ownership even if the profile fails to unpark or the HUD fails.
     $state = [ordered]@{
         schemaVersion = 2
         startedAt = (Get-Date).ToString("o")
@@ -256,6 +260,7 @@ try {
         ollamaLibrary = $ollamaLibraryUsed
         ollamaDescendants = @()
         hermesHealthUri = $hermesHealthUri
+        ownedGateway = $ownedGateway
         hudStartedByOrion = $false
         hudPid = $null
         hudProcessName = $null
@@ -270,10 +275,22 @@ try {
         $state["hudPid"] = [int]$priorState.hudPid
         $state["hudProcessName"] = [string]$priorState.hudProcessName
         $state["hudExecutablePath"] = [string]$priorState.hudExecutablePath
-        $state["hudCreationDate"] = [string]$priorState.hudCreationDate
+        $state["hudCreationDate"] = ([datetime]$priorState.hudCreationDate).ToString("o")
         $state["hudBridgePath"] = [string]$priorState.hudBridgePath
     }
     Write-OrionSessionState -State $state
+    $runtimeRecorded = $true
+    if (Test-Path -LiteralPath $script:CompanionParked) {
+        if ((Get-OrionGatewayIdentity) -ne $identity) { throw "Host changed before unpark." }
+        & $hermesCommand.Source -p companion gateway start
+        if ($LASTEXITCODE -ne 0) { throw "Hermes could not unpark COMPANION." }
+    }
+    if (!(Wait-DirectHttpEndpoint -Uri $hermesHealthUri -ExpectedUp $true -TimeoutSeconds $HermesHealthTimeoutSeconds) -or
+        (Get-OrionGatewayIdentity) -ne $identity -or (Test-Path -LiteralPath $script:CompanionParked)) {
+        throw "COMPANION did not become ready on the verified host."
+    }
+    $null = Get-OrionGatewayTask
+    Write-Host "Hermes COMPANION: ready"
 
     $hud = $null
     $hudOwnershipPersisted = $false
@@ -299,7 +316,7 @@ try {
         Write-OrionSessionState -State $state
         $hudOwnershipPersisted = $true
 
-        Open-OrionHud -Uri ([string]$hud.Url)
+        if (!$NoBrowser) { Open-OrionHud -Uri ([string]$hud.Url) }
     }
     catch {
         $hudFailureMessage = $_.Exception.Message
@@ -364,7 +381,7 @@ try {
     else {
         Write-Host "HUD bridge ownership: pre-existing / unclaimed"
     }
-    Write-Host "iai: demand-wake managed by Hermes/iai"
+    Write-Host "iai: independently managed, wake not verified by this launcher"
     exit 0
 }
 catch {
@@ -372,7 +389,10 @@ catch {
     Write-Host "START ORION FAILED"
     Write-Host $_.Exception.Message
 
-    if ($ollamaStartedByOrion -and $null -ne $ollamaPid) {
+    if ($runtimeRecorded) {
+        Write-Host "Launcher state retained. Run Stop Orion to clean up owned processes."
+    }
+    elseif ($ollamaStartedByOrion -and $null -ne $ollamaPid) {
         try {
             $ownedProcess = Get-Process -Id $ollamaPid -ErrorAction SilentlyContinue
             if ($null -ne $ownedProcess -and $ownedProcess.ProcessName -match '^(?i)ollama$') {

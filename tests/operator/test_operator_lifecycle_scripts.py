@@ -34,7 +34,7 @@ class TestOperatorLifecycleScripts(unittest.TestCase):
     def test_start_uses_condition_based_health_waits(self):
         self.assertIn("function Wait-DirectHttpEndpoint", self.start)
         self.assertIn('$ollamaHealthUri = "http://127.0.0.1:11434/api/tags"', self.start)
-        self.assertIn('$hermesHealthUri = "http://127.0.0.1:8642/health"', self.start)
+        self.assertIn('$hermesHealthUri = "http://127.0.0.1:8642/p/companion/health"', self.start)
         self.assertIn("-TimeoutSeconds $OllamaHealthTimeoutSeconds", self.start)
         self.assertIn("-TimeoutSeconds $HermesHealthTimeoutSeconds", self.start)
         self.assertRegex(
@@ -85,6 +85,25 @@ class TestOperatorLifecycleScripts(unittest.TestCase):
         self.assertIn("Get-ListenerOwnerPid -Port 11434", self.start)
         self.assertNotIn("iai-mcp daemon start", self.start)
         self.assertNotIn("schtasks /Run", self.start)
+
+    def test_shared_host_and_park_are_distinct(self):
+        self.assertIn("AllowDemandStart", self.hud_helper)
+        self.assertIn("Triggers | Where-Object { $_.Enabled }", self.hud_helper)
+        self.assertIn("CreationDate.ToUniversalTime().Ticks", self.hud_helper)
+        self.assertIn("$parent.CreationDate -gt $process.CreationDate", self.hud_helper)
+        self.assertIn("$tasks[0].Actions[0].Arguments", self.hud_helper)
+        self.assertIn("if (!$NoBrowser) { Open-OrionHud", self.start)
+        self.assertIn("OwningProcess -ne $gateway.pid", self.hud_helper)
+        self.assertIn("Start-ScheduledTask -InputObject $task", self.start)
+        self.assertNotIn("Register-ScheduledTask", self.start)
+        self.assertIn("ownedGateway = $ownedGateway", self.start)
+        self.assertLess(self.start.index("Write-OrionSessionState -State $state"),
+                        self.start.index("-p companion gateway start"))
+        self.assertIn("ownedGateway -eq $identity", self.stop)
+        self.assertIn("/p/companion/health", self.stop)
+        self.assertLess(self.stop.index("if ($hostOwned)"), self.stop.index("-p default gateway stop"))
+        self.assertLess(self.stop.index("elseif (!(Test-Path -LiteralPath $script:CompanionParked))"),
+                        self.stop.index("-p companion gateway stop"))
 
     def test_hud_launch_occurs_only_after_hermes_health(self):
         self.assertIn('$hudRoot = Join-Path $orionRoot "hud"', self.start)
@@ -152,6 +171,7 @@ class TestOperatorLifecycleScripts(unittest.TestCase):
 
     def test_hud_helper_resolves_real_python_not_virtualenv_redirector(self):
         self.assertIn("function Resolve-OrionHudPython", self.hud_helper)
+        self.assertRegex(self.hud_helper, r'Get-Command "python.exe".*Select-Object -First 1')
         self.assertIn("Python 3.11+", self.hud_helper)
         self.assertIn("_base_executable", self.hud_helper)
         self.assertIn("base_executable", self.hud_helper)
