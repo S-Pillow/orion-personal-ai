@@ -1,0 +1,528 @@
+diff --git a/agent/monitoring/cron_health.py b/agent/monitoring/cron_health.py
+index 6eb1b49eea548796c64fdb5acfb7ac01660f0c6f..2013a38f60f65da7c23fdb13b688cb798338078a 100644
+--- a/agent/monitoring/cron_health.py
++++ b/agent/monitoring/cron_health.py
+@@ -3,13 +3,13 @@
+ from __future__ import annotations
+ 
+ import logging
+-import re
+ from dataclasses import dataclass
+ from datetime import datetime
+ from typing import Any, Callable, Optional
+ 
+ from agent.monitoring.events import CronExecutionEvent
+-from agent.monitoring.gateway_health import GatewayMetric, _contains_any, _safe_instance_id
++from agent.monitoring.gateway_health import GatewayMetric, _safe_instance_id
++from cron.error_classification import classify_cron_error
+ from cron.jobs import (
+     _compute_grace_seconds,
+     get_ticker_heartbeat_age,
+@@ -38,30 +38,6 @@ class CronHealthSnapshot:
+ # Opaque job key: same sha256:<24 hex> shape as service.instance.id — never the raw id.
+ _job_key = _safe_instance_id
+ 
+-_AUTH_RE = re.compile(
+-    r"\b(?:authentication|authenticated|authenticate|authorization|authorized|authorize|unauthorized|forbidden|bearer|401|403)\b"
+-    r"|\b(?:access|api|refresh) token\b"
+-)
+-
+-# Ordered (predicate, class) rules; first match wins. Auth uses word boundaries so
+-# "oauth"/"tokenizer"/"HTTP 4015" do not false-positive.
+-_CRON_ERROR_RULES: tuple[tuple[Callable[[str], bool], str], ...] = (
+-    (lambda s: _AUTH_RE.search(s) is not None, "auth_failed"),
+-    (_contains_any("rate limit", "429", "quota"), "rate_limited"),
+-    (_contains_any("timeout", "timed out"), "timeout"),
+-    (_contains_any("network", "connection", "dns", "socket", "unreachable"), "network_error"),
+-    (_contains_any("dispatch", "executor"), "dispatch_failed"),
+-    (_contains_any("interrupt", "owner exited", "restarted"), "interrupted"),
+-    (_contains_any("empty response"), "empty_response"),
+-    (_contains_any("config", "missing", "invalid"), "invalid_config"),
+-)
+-
+-
+-def classify_cron_error(raw: Any) -> str:
+-    text = str(raw or "").lower()
+-    return next((label for match, label in _CRON_ERROR_RULES if match(text)), "unknown")
+-
+-
+ def _parse_time(raw: Any) -> Optional[datetime]:
+     try:
+         return datetime.fromisoformat(str(raw)) if raw else None
+diff --git a/cron/error_classification.py b/cron/error_classification.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..94a59f02ec1f200b98b5c12a223805f42dd8420f
+--- /dev/null
++++ b/cron/error_classification.py
+@@ -0,0 +1,38 @@
++"""Shared deterministic cron execution error classification.
++
++ORION-HERMES-V104-P6-04A-DURABLE-ERROR-CLASS-v1
++"""
++
++from __future__ import annotations
++
++import re
++from typing import Any, Callable
++
++_AUTH_RE = re.compile(
++    r"\b(?:authentication|authenticated|authenticate|authorization|authorized|authorize|unauthorized|forbidden|bearer|401|403)\b"
++    r"|\b(?:access|api|refresh) token\b"
++)
++
++
++def _contains_any(*needles: str) -> Callable[[str], bool]:
++    return lambda text: any(needle in text for needle in needles)
++
++
++_CRON_ERROR_RULES: tuple[tuple[Callable[[str], bool], str], ...] = (
++    (lambda s: _AUTH_RE.search(s) is not None, "auth_failed"),
++    (_contains_any("rate limit", "429", "quota"), "rate_limited"),
++    (_contains_any("timeout", "timed out"), "timeout"),
++    (_contains_any("network", "connection", "dns", "socket", "unreachable"), "network_error"),
++    (_contains_any("dispatch", "executor"), "dispatch_failed"),
++    (_contains_any("interrupt", "owner exited", "restarted"), "interrupted"),
++    (_contains_any("empty response"), "empty_response"),
++    (_contains_any("config", "missing", "invalid"), "invalid_config"),
++)
++
++
++def classify_cron_error(raw: Any) -> str:
++    text = str(raw or "").lower()
++    return next((label for match, label in _CRON_ERROR_RULES if match(text)), "unknown")
++
++
++__all__ = ["classify_cron_error"]
+diff --git a/cron/executions.py b/cron/executions.py
+index dd2b4beb2be2272131e1049eb10bf0c8a55e55e2..dde30a3a1bcd225c83b30c78021c6c750ebb32b8 100644
+--- a/cron/executions.py
++++ b/cron/executions.py
+@@ -19,6 +19,7 @@ from datetime import datetime
+ from pathlib import Path
+ from typing import Any, Dict, Iterator, List, Optional
+ 
++from cron.error_classification import classify_cron_error
+ from hermes_constants import get_hermes_home
+ from hermes_time import now as _hermes_now
+ from cron.constants import CLAIM_TTL_INACTIVITY_HEADROOM
+@@ -106,6 +107,7 @@ def _initialize_schema(conn: sqlite3.Connection) -> None:
+     add_column_if_missing(conn, "executions", "delivery_outcome", "delivery_outcome TEXT")
+     add_column_if_missing(conn, "executions", "scheduled_instant", "scheduled_instant TEXT")
+     add_column_if_missing(conn, "executions", "progress_at", "progress_at TEXT")
++    add_column_if_missing(conn, "executions", "error_class", "error_class TEXT")
+     conn.execute(
+         "CREATE INDEX IF NOT EXISTS idx_executions_occurrence "
+         "ON executions(job_id, scheduled_instant) WHERE status='completed'"
+@@ -372,11 +374,11 @@ def finish_execution(
+         owner = (_PROCESS_ID, os.getpid())
+         cur = conn.execute(
+             """UPDATE executions
+-               SET status=?, finished_at=?, error=?, handoff_pending=0,
++               SET status=?, finished_at=?, error=?, error_class=?, handoff_pending=0,
+                    handoff_started_at=NULL, delivery_outcome=?
+                WHERE id=? AND status IN ('claimed','running')
+                  AND process_id=? AND pid=?""",
+-            (status, now, detail, delivery_outcome, execution_id, *owner),
++            (status, now, detail, None if success else classify_cron_error(detail), delivery_outcome, execution_id, *owner),
+         )
+         if cur.rowcount != 1:
+             return None
+@@ -430,9 +432,9 @@ def recover_receipted_execution(execution_id, job_id, *, success, error=None, de
+         if row is None or _row_owner_live(row):
+             return None
+         conn.execute(
+-            """UPDATE executions SET status=?, finished_at=?, error=?, handoff_pending=0,
++            """UPDATE executions SET status=?, finished_at=?, error=?, error_class=?, handoff_pending=0,
+                handoff_started_at=NULL, delivery_outcome=? WHERE id=?""",
+-            ('completed' if success else 'failed', now, detail, delivery_outcome, execution_id))
++            ('completed' if success else 'failed', now, detail, None if success else classify_cron_error(detail), delivery_outcome, execution_id))
+         _prune_unlocked(conn)
+         record = _fetch(conn, execution_id)
+     _emit_execution_state(record, delivery_outcome=delivery_outcome)
+@@ -554,13 +556,13 @@ def recover_interrupted_executions() -> int:
+             # owner may have stamped progress since, so act only on the snapshot that was judged.
+             cur = conn.execute(
+                 """UPDATE executions
+-                   SET status='unknown', finished_at=?, error=?,
++                   SET status='unknown', finished_at=?, error=?, error_class=?,
+                        handoff_pending=0, handoff_started_at=NULL
+                    WHERE id=? AND status=? AND process_id=? AND pid=?
+                      AND handoff_pending=?
+                      AND handoff_started_at IS ?
+                      AND claimed_at=? AND progress_at IS ?""",
+-                (now, reason, row["id"], row["status"], row["process_id"], row["pid"],
++                (now, reason, classify_cron_error(reason), row["id"], row["status"], row["process_id"], row["pid"],
+                  row["handoff_pending"], row["handoff_started_at"],
+                  row["claimed_at"], row["progress_at"]),
+             )
+@@ -618,10 +620,10 @@ def terminalize_dead_owner(execution_id: str, *, reason: str) -> bool:
+             return False
+         cur = conn.execute(
+             """UPDATE executions
+-               SET status='unknown', finished_at=?, error=?,
++               SET status='unknown', finished_at=?, error=?, error_class=?,
+                    handoff_pending=0, handoff_started_at=NULL
+                WHERE id=? AND status=? AND process_id=? AND pid=?""",
+-            (now, reason, row["id"], row["status"], row["process_id"], row["pid"]),
++            (now, reason, classify_cron_error(reason), row["id"], row["status"], row["process_id"], row["pid"]),
+         )
+         if cur.rowcount != 1:
+             return False
+@@ -639,10 +641,10 @@ def give_up_execution(execution_id: str, *, reason: str) -> bool:
+     now = _hermes_now().isoformat()
+     with _transaction() as conn:
+         cur = conn.execute(
+-            """UPDATE executions SET status='unknown', finished_at=?, error=?,
++            """UPDATE executions SET status='unknown', finished_at=?, error=?, error_class=?,
+                    handoff_pending=0, handoff_started_at=NULL
+                WHERE id=? AND status IN ('claimed','running') AND process_id=? AND pid=?""",
+-            (now, reason, str(execution_id), _PROCESS_ID, os.getpid()))
++            (now, reason, classify_cron_error(reason), str(execution_id), _PROCESS_ID, os.getpid()))
+         if cur.rowcount != 1:
+             return False
+         record = _fetch(conn, str(execution_id))
+diff --git a/cron/jobs.py b/cron/jobs.py
+index b94c27d54b660def9ad2238007f38c34abff6bea..23b48cbd95a4815d72503dc1fafcc0a70f20a72a 100644
+--- a/cron/jobs.py
++++ b/cron/jobs.py
+@@ -6,6 +6,7 @@ import contextlib
+ import copy
+ from contextvars import ContextVar
+ from dataclasses import dataclass, field
++import hashlib
+ import json
+ import logging
+ import shutil
+@@ -13,6 +14,7 @@ import sys
+ import threading
+ import time
+ import os
++import tempfile
+ import re
+ import uuid
+ 
+@@ -1371,16 +1373,56 @@ def get_ticker_last_error() -> Optional[str]:
+ 
+ # --- Job CRUD Operations ---
+ 
+-def _parse_jobs_file(jobs_file: Path) -> tuple[Any, bool]:
+-    """Tolerant jobs.json parse -> ``(data, used_strict_fallback)``: utf-8-sig absorbs a BOM, strict
+-    failure retries with ``strict=False``. IO/fallback errors propagate (caller decides repair vs
+-    bail)."""
+-    with open(jobs_file, "r", encoding="utf-8-sig") as f:
+-        raw = f.read()
++# ORION-HERMES-V104-P6-03-EXACT-REPAIR-PRESERVATION-v1
++def _parse_jobs_bytes(raw: bytes) -> tuple[Any, bool]:
++    """Tolerantly parse exact jobs.json bytes without losing the repair pre-image."""
++    text = raw.decode("utf-8-sig")
+     try:
+-        return json.loads(raw), False
++        return json.loads(text), False
+     except json.JSONDecodeError:
+-        return json.loads(raw, strict=False), True
++        return json.loads(text, strict=False), True
++
++
++def _parse_jobs_file(jobs_file: Path) -> tuple[Any, bool]:
++    """Repair-free file parser used by callers that do not need exact pre-image bytes."""
++    return _parse_jobs_bytes(jobs_file.read_bytes())
++
++
++def _preserve_jobs_bytes_before_repair(
++    jobs_file: Path, original_bytes: bytes, reason: str,
++) -> Path:
++    """Durably preserve the exact bytes that triggered an automatic repair rewrite."""
++    recovery_dir = jobs_file.parent / "recovery"
++    recovery_dir.mkdir(parents=True, exist_ok=True)
++    safe_reason = re.sub(r"[^a-z0-9_-]+", "-", str(reason).strip().lower()).strip("-")
++    if not safe_reason:
++        safe_reason = "unspecified-repair"
++    source_hash = hashlib.sha256(original_bytes).hexdigest()
++    final_path = recovery_dir / (
++        f"jobs.json.{time.time_ns()}.{os.getpid()}.{safe_reason}."
++        f"{source_hash}.{uuid.uuid4().hex}.original"
++    )
++    fd, temp_name = tempfile.mkstemp(
++        prefix=f".{final_path.name}.", suffix=".tmp", dir=str(recovery_dir)
++    )
++    try:
++        with os.fdopen(fd, "wb") as dst:
++            dst.write(original_bytes)
++            dst.flush()
++            os.fsync(dst.fileno())
++        os.replace(temp_name, final_path)
++        fsync_directory(recovery_dir)
++    except BaseException:
++        try:
++            os.close(fd)
++        except OSError:
++            pass
++        try:
++            os.unlink(temp_name)
++        except OSError:
++            pass
++        raise
++    return final_path
+ 
+ 
+ def load_jobs() -> list[dict[str, Any]]:
+@@ -1395,7 +1437,8 @@ def load_jobs() -> list[dict[str, Any]]:
+         return []
+ 
+     try:
+-        data, _strict_retry = _parse_jobs_file(jobs_file)
++        raw_bytes = jobs_file.read_bytes()
++        data, _strict_retry = _parse_jobs_bytes(raw_bytes)
+     except OSError as e:
+         logger.error("IOError reading jobs.json: %s", e)
+         raise RuntimeError(f"Failed to read cron database: {e}") from e
+@@ -1465,6 +1508,7 @@ def load_jobs() -> list[dict[str, Any]]:
+         # Keep the shrink-merge (a degraded-lock sibling's create may have landed since the read)
+         # unless disk is STILL a shape the merge would refuse: a sibling may have rewritten it.
+         try:
++            _preserve_jobs_bytes_before_repair(jobs_file, raw_bytes, repair)
+             save_jobs(jobs, replace=unmergeable and _peek_jobs_unlocked() is None)
+             logger.warning("Auto-repaired jobs.json (%s)", repair)
+         except OSError as exc:  # repaired in memory; the next load retries the persist
+diff --git a/gateway/platforms/api_server.py b/gateway/platforms/api_server.py
+index a1071cbd89447669eb49b131bdd9966767f5546c..664245eca5c15d0df6832400fa022144416822d4 100644
+--- a/gateway/platforms/api_server.py
++++ b/gateway/platforms/api_server.py
+@@ -53,7 +53,7 @@ _STATIC_FEATURE_FLAGS = {
+     "session_chat_streaming": True, "session_fork": True, "session_model_lock": True,
+     "reasoning_streaming": True,
+     "admin_config_rw": False, "jobs_admin": False, "memory_write_api": False,
+-    "skills_api": True, "audio_api": False, "realtime_voice": False,
++    "skills_api": True, "audio_api": True, "realtime_voice": False,
+     "session_continuity_header": "X-Hermes-Session-Id",
+     "session_key_header": "X-Hermes-Session-Key"}
+ # /v1/capabilities "endpoints" table: name -> (method, path[, feature]). An entry naming a
+@@ -69,6 +69,8 @@ _CAPABILITY_ENDPOINTS = (
+     ("run_steer", ("POST", "/v1/runs/{run_id}/steer")),
+     ("run_unknown_resolution", ("POST", "/v1/runs/{run_id}/resolve-unknown", "run_unknown_resolution")),
+     ("run_stop", ("POST", "/v1/runs/{run_id}/stop")), ("skills", ("GET", "/v1/skills")),
++    ("audio_transcribe", ("POST", "/api/audio/transcribe", "audio_api")),
++    ("audio_speak", ("POST", "/api/audio/speak", "audio_api")),
+     ("toolsets", ("GET", "/v1/toolsets")), ("sessions", ("GET", "/api/sessions")),
+     ("session_create", ("POST", "/api/sessions")),
+     ("session", ("GET", "/api/sessions/{session_id}")),
+@@ -1523,6 +1525,8 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
+             ("GET", "/v1/models", self._handle_models),
+             ("GET", "/api/model/options", self._handle_model_options),
+             ("GET", "/v1/capabilities", self._handle_capabilities),
++            ("POST", "/api/audio/transcribe", self._handle_audio_transcribe),
++            ("POST", "/api/audio/speak", self._handle_audio_speak),
+             ("GET", "/v1/skills", self._handle_skills),
+             ("GET", "/v1/toolsets", self._handle_toolsets),
+             ("GET", "/api/sessions", self._handle_list_sessions),
+@@ -2296,6 +2300,210 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
+             logger.exception("[%s] GET /api/model/options failed", self.name)
+             return _error_response("Failed to list model options.", 500, code="model_options_failed")
+ 
++    # ORION-HERMES-V104-P4-04A-AUDIO-GATEWAY-v1
++    async def _handle_audio_transcribe(self, request: "web.Request") -> "web.Response":
++        """Authenticated bounded STT relay using Hermes' existing voice pipeline."""
++        auth_err = self._check_auth(request)
++        if auth_err:
++            return auth_err
++
++        body, err = await self._read_json_body(request)
++        if err:
++            return err
++
++        data_url = str(body.get("data_url") or "").strip()
++        requested_mime = str(body.get("mime_type") or "").strip().lower()
++        if not data_url.startswith("data:") or "," not in data_url:
++            return web.json_response(
++                {"error": "invalid_audio_payload", "message": "Expected a base64 audio data URL."},
++                status=400,
++            )
++
++        header, encoded = data_url.split(",", 1)
++        if ";base64" not in header.lower():
++            return web.json_response(
++                {"error": "invalid_audio_payload", "message": "Audio data URL must use base64 encoding."},
++                status=400,
++            )
++        declared_mime = header[5:].split(";", 1)[0].strip().lower()
++        requested_base_mime = requested_mime.split(";", 1)[0].strip() if requested_mime else declared_mime
++        suffix_by_mime = {
++            "audio/webm": ".webm", "video/webm": ".webm", "audio/ogg": ".ogg",
++            "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/mpeg": ".mp3",
++            "audio/mp3": ".mp3", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a",
++        }
++        if (
++            declared_mime not in suffix_by_mime
++            or requested_base_mime not in suffix_by_mime
++            or requested_base_mime != declared_mime
++        ):
++            return web.json_response(
++                {"error": "unsupported_audio_type", "message": "Unsupported or mismatched audio MIME type."},
++                status=415,
++            )
++
++        try:
++            import base64
++            import binascii
++            import tempfile
++            audio_bytes = base64.b64decode(encoded, validate=True)
++        except (ValueError, binascii.Error):
++            return web.json_response(
++                {"error": "invalid_audio_payload", "message": "Audio payload is not valid base64."},
++                status=400,
++            )
++
++        if not audio_bytes:
++            return web.json_response(
++                {"error": "empty_audio", "message": "Audio recording is empty."}, status=400,
++            )
++        if len(audio_bytes) > 4 * 1024 * 1024:
++            return web.json_response(
++                {"error": "audio_too_large", "message": "Audio recording exceeds the 4 MiB gateway limit."},
++                status=413,
++            )
++
++        temp_path = ""
++        try:
++            with tempfile.NamedTemporaryFile(
++                prefix="orion-p4-04a-v104-", suffix=suffix_by_mime[declared_mime], delete=False,
++            ) as temp_audio:
++                temp_audio.write(audio_bytes)
++                temp_path = temp_audio.name
++
++            request_profile = _api_request_profile.get()
++
++            def _transcribe():
++                with self._profile_scope(request_profile):
++                    from speech.voice.mode import transcribe_recording
++                    return transcribe_recording(temp_path)
++
++            result = await asyncio.to_thread(_transcribe)
++        except Exception as exc:
++            logger.exception("[%s] gateway audio transcription failed", self.name)
++            return web.json_response(
++                {"error": "transcription_failed", "message": _redact_api_error_text(exc, limit=300)},
++                status=502,
++            )
++        finally:
++            if temp_path:
++                try:
++                    os.unlink(temp_path)
++                except OSError:
++                    pass
++
++        if not isinstance(result, dict) or not result.get("success"):
++            message = (
++                _redact_api_error_text(result.get("error"), limit=300)
++                if isinstance(result, dict)
++                else "Hermes transcription returned an invalid result."
++            )
++            return web.json_response(
++                {"error": "transcription_failed", "message": message or "Transcription failed."},
++                status=502,
++            )
++
++        return web.json_response({
++            "ok": True,
++            "transcript": str(result.get("transcript") or ""),
++            "no_speech": bool(result.get("no_speech")),
++        })
++
++    async def _handle_audio_speak(self, request: "web.Request") -> "web.Response":
++        """Authenticated bounded TTS relay using Hermes' existing TTS provider."""
++        auth_err = self._check_auth(request)
++        if auth_err:
++            return auth_err
++
++        body, err = await self._read_json_body(request)
++        if err:
++            return err
++
++        text = str(body.get("text") or "").strip()
++        if not text:
++            return web.json_response(
++                {"error": "tts_text_required", "message": "Text is required."}, status=400,
++            )
++        if len(text) > 4000:
++            return web.json_response(
++                {"error": "tts_text_too_large", "message": "Text exceeds the 4,000-character gateway limit."},
++                status=413,
++            )
++
++        request_profile = _api_request_profile.get()
++
++        def _synthesize():
++            with self._profile_scope(request_profile):
++                from tools.tts_tool import text_to_speech_tool
++                return text_to_speech_tool(text=text)
++
++        try:
++            raw_result = await asyncio.to_thread(_synthesize)
++            result = json.loads(raw_result) if isinstance(raw_result, str) else raw_result
++            if not isinstance(result, dict):
++                result = {}
++        except Exception as exc:
++            logger.exception("[%s] gateway TTS synthesis failed", self.name)
++            return web.json_response(
++                {"error": "tts_failed", "message": _redact_api_error_text(exc, limit=300)}, status=502,
++            )
++
++        if not result.get("success"):
++            return web.json_response(
++                {"error": "tts_failed", "message": _redact_api_error_text(
++                    result.get("error") or "Hermes TTS returned an unsuccessful result.", limit=300,
++                )},
++                status=502,
++            )
++
++        audio_path = result.get("file_path")
++        if not audio_path:
++            paths = result.get("file_paths")
++            if isinstance(paths, list) and paths:
++                audio_path = paths[0]
++        safe_path = validate_media_delivery_path(str(audio_path or ""))
++        if not safe_path:
++            return web.json_response(
++                {"error": "tts_audio_unavailable", "message": "Hermes TTS returned no safe audio file."},
++                status=502,
++            )
++
++        path = Path(safe_path)
++        try:
++            size = path.stat().st_size
++            if size <= 0:
++                raise OSError("empty TTS audio file")
++            if size > 16 * 1024 * 1024:
++                return web.json_response(
++                    {"error": "tts_audio_too_large", "message": "Synthesized audio exceeds 16 MiB."},
++                    status=502,
++                )
++            audio_bytes = await asyncio.to_thread(path.read_bytes)
++        except OSError as exc:
++            return web.json_response(
++                {"error": "tts_audio_unavailable", "message": _redact_api_error_text(exc, limit=300)},
++                status=502,
++            )
++
++        mime_by_suffix = {
++            ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg",
++            ".opus": "audio/ogg", ".m4a": "audio/mp4", ".mp4": "audio/mp4",
++        }
++        mime_type = mime_by_suffix.get(path.suffix.lower())
++        if not mime_type:
++            return web.json_response(
++                {"error": "tts_audio_type_unsupported", "message": "Hermes TTS returned an unsupported audio format."},
++                status=502,
++            )
++
++        import base64
++        encoded = base64.b64encode(audio_bytes).decode("ascii")
++        return web.json_response({
++            "ok": True,
++            "data_url": f"data:{mime_type};base64,{encoded}",
++            "mime_type": mime_type,
++        })
++
+     @_require_auth
+     async def _handle_capabilities(self, request: web.Request) -> web.Response:
+         """GET /v1/capabilities — the stable, machine-readable API surface for external UIs."""
