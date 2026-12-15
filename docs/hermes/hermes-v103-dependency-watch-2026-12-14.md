@@ -37,3 +37,6 @@ No source/runtime edits, package installs, cloud login, task changes, or depende
 ## 2026-12-15 — MEM-UTF8 closure update
 
 MEM-UTF8 ACCEPTED / CLOSED. See [canonical live acceptance evidence](mem-utf8-serialization-qualification.md). Owner confirmed successful model response and persisted 2881-character iai-attributed context with five non-ASCII characters, no unavailable marker, daemon authenticated SLEEP. Earlier daemon-absent attempt persisted exact unavailable status; provider offline independently. Consent refreshed, doctor clean, corrected task login trigger disabled, on-demand restart preserved corrected task XML. No further encoding changes. Daemon-independent recall/demand wake, query relevance, newer dependency qualification and #83/#84 remain separate. Next decision is intended Hermes target baseline, then bounded remaining memory/lifecycle work; no upgrades authorized by this record.
+
+
+December 15 update: v1.0.4 supersedes v1.0.3 as stable candidate. See [December 16 fast cutover plan](hermes-v104-fast-cutover-2026-12-16.md); no mandatory 48-hour pre-update soak. Historical research retained.
