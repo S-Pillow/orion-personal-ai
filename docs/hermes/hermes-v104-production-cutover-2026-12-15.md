@@ -1,5 +1,7 @@
 # Hermes 1.0.4 production cutover on Windows
 
+> Follow-up on December 15. #90 and #89 merged. The [Windows memory record](mem-recall-windows-2026-12-15.md) covers subsequent local iai source changes, their independent rollback and the current resume point.
+
 **2026-12-15 Eastern · PASS WITH NOTES · installed and accepted for this workstation.** The owner authorized the cutover, separate host credential and loopback listener. This record supersedes the [December 16 plan](hermes-v104-fast-cutover-2026-12-16.md). It covers the named integration checks below. It does not grant new memory, vault, notification or deployment authority.
 
 ## Decision and provenance

@@ -26,6 +26,10 @@ Historical Docker/s6/JARVIS implementation records remain useful provenance but 
 
 ## Current status
 
+### MEM-RECALL Windows qualification — 2026-12-15
+
+[#90](https://github.com/S-Pillow/orion-personal-ai/pull/90) and [#89](https://github.com/S-Pillow/orion-personal-ai/pull/89) merged in that order. The [isolated wake and recall record](docs/hermes/mem-recall-windows-2026-12-15.md) covers the installed iai 3.3.0 compatibility correction. A simulated task handoff reached authenticated WAKE. Real Windows task wake from natural HIBERNATION remains open. In a separate parked test, native CLI and wrapper fallback returned the right record for both cues. Automatic hook delivery still depends on daemon availability and cache state.
+
 ### Hermes 1.0.4 installed and accepted for this workstation — 2026-12-15
 
 See the [deployment, rollback and next memory checks](docs/hermes/hermes-v104-production-cutover-2026-12-15.md) and [PR #89](https://github.com/S-Pillow/orion-personal-ai/pull/89). The actual predecessor was stock 0.23.6. The current host serves default and COMPANION on one loopback listener with separate credentials. COMPANION completed a local turn with verified Unicode iai context. Start and Stop passed both host ownership cases. Manual startup remains in effect.
@@ -377,6 +381,6 @@ Reference/code-donor fork. Reuse only proven patterns that still close a current
 
 ## Resume point
 
-- Review [#90](https://github.com/S-Pillow/orion-personal-ai/pull/90) for the patch and harness, then #89 for integration. The [Hermes cutover](docs/hermes/hermes-v104-production-cutover-2026-12-15.md) and [MEM-UTF8](docs/hermes/mem-utf8-serialization-qualification.md) are closed for the recorded scope.
-- Next is **MEM-RECALL**. Reproduce the missing IPC case with `scripts/iai/probe_hermes_recall_windows.py`. Test supported demand wake independently from a confirmed vendor HIBERNATION state. Then compare two unrelated synthetic cues through the native retrieval and delivery paths. Keep #83 and #84 separate. Defer ranking changes until retrieval evidence warrants them.
+- [Hermes cutover](docs/hermes/hermes-v104-production-cutover-2026-12-15.md) and [MEM-UTF8](docs/hermes/mem-utf8-serialization-qualification.md) are closed for the recorded scope. Use [MEM-RECALL](docs/hermes/mem-recall-windows-2026-12-15.md) for current evidence and recovery.
+- Next, observe an independently confirmed natural HIBERNATION episode and measure fresh wrapper demand through authenticated readiness. Record the vendor cooldown and any pre-existing signal. Keep direct parked retrieval and automatic wake in different cycles. Investigate the supported Hermes/iai hook delivery path with synthetic cues. Preserve native ranking, consent and cache semantics. Keep #83 and #84 separate.
 - Phase 4 live voice and Phase 6 work remain separate. Persistent Goal Mode remains deferred and must not become a second autonomous runtime or authority.
