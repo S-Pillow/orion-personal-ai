@@ -52,7 +52,7 @@ foreach ($T in $Tasks) {
         Path=$T.TaskPath
         State=$T.State
         Enabled=$T.Settings.Enabled
-        AllowStartOnDemand=$T.Settings.AllowStartOnDemand
+        AllowDemandStart=$T.Settings.AllowDemandStart
     }
     $T.Triggers | Select-Object Enabled,@{Name="Type";Expression={$_.CimClass.CimClassName}}
 }
@@ -111,7 +111,7 @@ Prefer the existing vendor Scheduled Task on-demand start after a controlled def
 $HostTasks = @(Get-ScheduledTask -TaskName "Hermes_Gateway" -ErrorAction Stop)
 if ($HostTasks.Count -ne 1) { throw "Ambiguous host task" }
 $HostTask = $HostTasks[0]
-if (-not $HostTask.Settings.Enabled -or -not $HostTask.Settings.AllowStartOnDemand) {
+if (-not $HostTask.Settings.Enabled -or -not $HostTask.Settings.AllowDemandStart) {
     throw "Host task not enabled for on-demand start"
 }
 if (@($HostTask.Triggers | Where-Object Enabled).Count -ne 0) {
