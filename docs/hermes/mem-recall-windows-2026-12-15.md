@@ -50,18 +50,57 @@ $ctl = Join-Path $b 'wake330\wake330-control.ps1'
 
 Recheck original hashes, authenticated daemon status and task XML after restoring. Do not restore the whole Hermes tree or overwrite canonical iai data for this change.
 
+## December 15 follow-up on [#91](https://github.com/S-Pillow/orion-personal-ai/pull/91)
+
+**Natural wake remains unmeasured.** The last live authenticated status at the earlier checkpoint was daemon SLEEP. Persisted wrapper lifecycle is a separate signal. At 08:03, 08:12 and 19:19 Eastern it was DROWSY, non-shadow, since 06:01:47. The task was Running with its last start at 05:34:44, an active daemon process chain, no Node wrapper, both IPC files and a signal dating to 05:47:13. Doctor's six-hour cooldown expired at 09:44:49. No task request, signal deletion, cooldown write, live memory request or idle override was used for these observations.
+
+For this 3.3.0 installation, the ordinary Windows heartbeat-idle path in `daemon._may_enter_sleep` also tests the effective consolidation window. No learned or manual window appeared in the daemon state. No override was found in the process, user, machine or task definition checked. The package default in `quiet_window.py` is 02:00–06:00 local. The last recorded clean cycle was at 04:50:27. The next ordinary opportunity is December 16 in that window, subject to iai's actual decisions. An elapsed two-hour timer or expired doctor cooldown alone cannot qualify the test. The daemon dispatches `SLEEP_CYCLE_DONE` after a clean cycle with renewed idle checks, then rechecks foreground demand before exiting. A pre-existing signal is consumed at startup in this version. Record its timestamp separately from any new demand. Leave it untouched.
+
+At 19:19 both exported task definitions still matched their backups, with demand start enabled and login triggers off. The gateway reported Hermes 1.0.4 on `3158e077`, two served profiles, no parked profiles and connected API and Discord adapters. Ports 8642, 8765 and 11434 listened on loopback. Both installed iai file digests above matched, and the guarded rollback control passed Check. The active recall script remained at SHA-256 `d3f862a0f975492d94bdaafc859a2d5fe174e8e6ea7898c18c4053348db6966d`. The hook consent file matched its pre-cutover copy. No new runtime code was installed for the query experiment.
+
+### Supported hook and Windows boundary
+
+The iai 3.3.0 host target is `iai-mcp capture-hooks install --target hermes`. In a **disposable home only**, with a private `IAI_MCP_HERMES_HOME`, install and `capture-hooks status --target hermes` both exited zero. They produced four Bash scripts, a `pre_llm_call` registration for recall and an `on_session_end` registration for capture. Do not run that installer over the approved COMPANION hook.
+
+- Hermes 1.0.4 emits the current message and first-turn flag through `agent/turn_context.py`. Its shell serializer puts both under `extra`. A returned JSON `context` becomes user-turn context. The bundled `iai-mcp-hermes-recall.sh` reads both fields at the top level. The installed Windows Python adapter understands the nested flag but does not pass a query.
+- The bundled design uses session startup on the first turn. Later it appends an optional live lookup to the ordinary cached material. The accelerator in `iai-mcp-per-turn-recall.sh` defaults on, passes up to 512 characters to `memory_recall` with limit 3, and uses the vendor renderer. It requires a Unix socket and POSIX signal handling. The Hermes installer also omitted the adjacent `_recall_render.py` helper. Toggling the accelerator alone cannot enable this path on this installation.
+- An explicit MCP tool call is a separate operation. The CLI takes a cue as an argument and its bank fallback can spawn another process with that cue. Do not forward private turn text that way. Starting an MCP wrapper for every question can itself initiate wake.
+
+### What the new [Windows experiment](../../scripts/iai/probe_query_delivery_windows.py) establishes
+
+The probe used the installed Hermes PM environment's actual serializer, subprocess runner and response parser. Each lookup ran with one synthetic cue on stdin in a short-lived iai process. It kept the same synthetic session and unrelated history across cues. It used a temporary encrypted stdlib store and copied offline BGE cache. The first attempt saw zero active rows on the buffered writer. Closing the writer and opening a reader exposed both records without an index operation. The native server was a disposable `SocketServer` with actual Windows token handling and iai core dispatch. It used no daemon task or lifecycle machine.
+
+| Later-turn request | Correct first record | Hook elapsed | Vendor evidence |
+| --- | --- | --- | --- |
+| Authenticated `memory_recall` via iai's IPC client | 2/2 | 1.482 s, 1.108 s | Both rendered `DEGRADED (cold structural)`. Hits retained `valid_to`. |
+| No endpoint, CLI's own `recall_semantic_warm` function in separate processes | 2/2 | 1.644 s, 1.654 s | First-hit source `daemon-down-full`. The renderer emitted `DEGRADED (unknown)`. Hits lacked `valid_to`. |
+
+Both queries returned both records, in different order. Times measure the hook subprocess, including imports, on a two-record fixture. The IPC connect and read limits were each 0.8 s. No production latency or relevance claim follows. Wrong credentials and partial IPC yielded no context or fallback. Empty input and first turns skipped the query branch. The renderer bounded three hits, escaped tag text and marked supersession on a separate dated fixture. No endpoint, lifecycle file, wake signal or doctor timestamp remained. Four targeted payload tests passed.
+
+**Disposition — partial.** This qualifies the transport and native result ordering through the Hermes parser. It does not qualify an approved live hook, full session delivery, model use or the personal corpus. The experiment uses private Python helpers, not a supported Windows installer switch. The direct helper temporarily replaces a module-global embedder inside iai, so it must stay out of the long-lived gateway. Its reduced result cannot establish supersession or anti-hit equivalence. Keep direct retrieval available independently. Do not erase the source, synthesize validity, treat a renderer flag as whole-store health (OR-MEM-009), or fall back to a second query on rejection or timeout.
+
+### Residual operator requirements against merged main `5454c58`
+
+| Draft | Already covered | Remaining disposition |
+| --- | --- | --- |
+| [#83 at 0149f86](https://github.com/S-Pillow/orion-personal-ai/pull/83) | Start reports that iai is independently managed and wake is unverified. Direct reads can succeed without a daemon. | The old branch starts after any failing status, including timeout or authentication failure, and infers degraded memory from failed daemon readiness. Keep that logic out. An actual access failure still needs truthful reporting separate from gateway readiness. No startup wake or persistent health monitor is justified. |
+| [#84 at d3a320f](https://github.com/S-Pillow/orion-personal-ai/pull/84) | The HUD bridge and bridge tests match main byte for byte. [#89's live evidence](hermes-v104-production-cutover-2026-12-15.md) covers distinct keys, prefixed COMPANION traffic, shared listener, cold start, reuse, park/unpark and idle owned stop. The merged launcher checks task and process identity and preserves a pre-existing host. | Superseded for runtime behavior. Its direct readiness script requires a daemon and can print personal hits. Its extra Windows PowerShell parse job did not merge. Shortcut browser launch under the original execution policy remains unverified. Neither gap requires reinstating the older launcher. |
+
+Both drafts remain separate. No closure, merge, policy change, hook approval or dependency promotion is implied.
+
 ## Reproduce and resume
 
 Run from the repository root on the qualified Windows host. The wake probe recognizes original and corrected hashes. Its optional second argument selects an explicitly staged package directory. The stage command accepts only the original package and a new output directory.
 
 ```powershell
 $c = Join-Path $env:LOCALAPPDATA 'hermes\profiles\companion'
-python -B -m unittest discover -s tests/iai
-python -I -B scripts/iai/probe_hermes_wake_windows.py $c
-python -I -B scripts/iai/probe_parked_recall_windows.py $c
-python -I -B scripts/iai/probe_hermes_recall_windows.py $c
+# Only for reproducing the new experiment on the matching December 15 installation
+$pm = Join-Path $env:LOCALAPPDATA 'hermes\installs\5855ababc0b02c22\environments'
+$hp = Join-Path $pm 'c4af838ffad34018adfdc7b21b16fb5c\venv\Scripts\python.exe'
+python -I -B -m unittest discover -s tests/iai -p test_query_delivery.py
+python -I -B scripts/iai/probe_query_delivery_windows.py $c $hp
 ```
 
-1. Observe natural HIBERNATION independently from direct recall. Confirm absence of the daemon, wrapper and IPC files, and record signal and doctor cooldown state. Do not clear either to force a result. When eligible, time a fresh normal wrapper launch through authenticated daemon readiness and actual first-turn context. Record automatic doctor involvement. Keep manual task launch distinct.
-2. Test a supported iai delivery path for the current question without exposing user prompts through process arguments. Distinguish a successful explicit tool call from ambient context. Preserve consent, provenance and the boundary between recalled data and instructions.
-3. Keep #83 and #84 separate. No evidence from this pair of cues warrants a ranking change. Full dependency promotion and the separate voice and Phase 6 work remain outside this check.
+1. **OR-LIFE-003b.** Passively confirm non-shadow HIBERNATION, no daemon or wrapper, task Ready, no port or token, and record the signal and cooldown. Preserve any existing signal and distinguish it from a newly written one. Record any difference from the [clean historical baseline](../phase1/hibernation-test-a-2026-09-07.md). When eligible, time one normal fresh COMPANION wrapper launch through MCP initialization, authenticated status and first-turn delivery. Compare the task last-run and automatic doctor timestamps, lifecycle and context markers. A manual task start cannot establish this result.
+2. **OR-LIFE-003a.** Keep the two-record parked evidence separate. Any live requalification requires its own independently confirmed natural episode. Verify the vendor source and no state change without revealing personal text. Do not start a wrapper for that read.
+3. **Ambient delivery.** Qualify a Windows-compatible implementation of the same Hermes target before activation. Preserve startup and session-scoped cached context, native attribution, corrections, the data/instruction boundary and fail-quiet behavior. Require supported hook consent and gateway reload evidence under OR-MEM-015 for any changed artifact. No ranking change, reindex, dependency promotion or replay of the Hermes and MEM-UTF8 closures is indicated.
