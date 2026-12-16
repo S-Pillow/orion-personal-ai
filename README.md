@@ -26,11 +26,11 @@ Historical Docker/s6/JARVIS implementation records remain useful provenance but 
 
 ## Current status
 
-### MEM-RECALL Windows qualification — 2026-12-15
+### MEM-RECALL Windows qualification — 2026-12-16
 
-[#90](https://github.com/S-Pillow/orion-personal-ai/pull/90) and [#89](https://github.com/S-Pillow/orion-personal-ai/pull/89) merged in that order. The [isolated wake and recall record](docs/hermes/mem-recall-windows-2026-12-15.md) covers the installed iai 3.3.0 compatibility correction. A simulated task handoff reached authenticated WAKE. Real Windows task wake from natural HIBERNATION remains open. In a separate parked test, native CLI and wrapper fallback returned the right record for both cues. Automatic hook delivery still depends on daemon availability and cache state.
+**Natural demand wake passed on the locally corrected iai 3.3.0 installation.** From real Windows HIBERNATION, one fresh COMPANION wrapper triggered automatic doctor and the registered task. Authenticated readiness took **17.575 seconds**. The [overnight record](docs/hermes/mem-recall-windows-2026-12-15.md#december-16-natural-windows-demand-wake) separates wake, the first-turn text caveat and independent parked reads. The accepted iai dependency remains 3.0.8.
 
-[#91](https://github.com/S-Pillow/orion-personal-ai/pull/91) also qualifies synthetic later-turn queries through the Hermes parser. Both authenticated and offline reads returned the expected first record for both cues. The bundled Hermes installer lacks a working Windows query path. Offline hits lose validity metadata and the vendor renderer labels their source unknown. Live hook and consent remain unchanged. At 19:19 Eastern, the cooldown had expired but the task was running and wrapper lifecycle was DROWSY. The [resume checks and draft comparison](docs/hermes/mem-recall-windows-2026-12-15.md#reproduce-and-resume) keep wake and independent reads separate.
+[#91](https://github.com/S-Pillow/orion-personal-ai/pull/91) follows the merges of [#90](https://github.com/S-Pillow/orion-personal-ai/pull/90) and [#89](https://github.com/S-Pillow/orion-personal-ai/pull/89). Both authenticated and offline reads returned the expected first record for both synthetic cues through the Hermes parser. Automatic query-aware delivery remains open. The bundled Hermes installer lacks a working Windows query path. Offline hits lose validity metadata and the vendor renderer labels their source unknown. Live hook and consent remain unchanged.
 
 ### Hermes 1.0.4 installed and accepted for this workstation — 2026-12-15
 
@@ -384,5 +384,5 @@ Reference/code-donor fork. Reuse only proven patterns that still close a current
 ## Resume point
 
 - [Hermes cutover](docs/hermes/hermes-v104-production-cutover-2026-12-15.md) and [MEM-UTF8](docs/hermes/mem-utf8-serialization-qualification.md) are closed for the recorded scope. Use [MEM-RECALL](docs/hermes/mem-recall-windows-2026-12-15.md) for current evidence and recovery.
-- Next, observe natural HIBERNATION and measure fresh wrapper demand through authenticated readiness. Record the cooldown and any pre-existing signal. Keep parked retrieval and demand wake in different cycles. Qualify native context provenance and Windows hook delivery before activation. Keep #83's unconditional recovery out of startup. The shared-host implementation supersedes #84's launcher.
+- Next, qualify native context provenance, combined hook size and query-aware Windows delivery before activation. Reserve an independent natural HIBERNATION episode for any live parked-read qualification. Keep #83's unconditional recovery out of startup. The shared-host implementation supersedes #84's launcher.
 - Phase 4 live voice and Phase 6 work remain separate. Persistent Goal Mode remains deferred and must not become a second autonomous runtime or authority.

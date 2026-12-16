@@ -1,6 +1,29 @@
-# MEM-RECALL on Windows, December 15, 2026
+# MEM-RECALL on Windows, December 15–16, 2026
 
-**Isolated integration passed. Live cold wake and automatic context delivery remain open.** The workstation runs iai-pme 3.3.0 with two local compatibility edits. The previously accepted 3.0.8 dependency and its 5.887-second wake measurement remain historical reference points. No new dependency version was promoted.
+**Natural demand wake passed on December 16. Automatic query-aware context delivery remains open.** The workstation runs iai-pme 3.3.0 with two local compatibility edits. The previously accepted 3.0.8 dependency and its 5.887-second wake measurement remain historical reference points. No new dependency version was promoted.
+
+## December 16 natural Windows demand wake
+
+**OR-LIFE-003b passed for one real overnight episode on the locally corrected 3.3.0 installation.** All times are Eastern. The clean cycle completed at 02:00:16.118 and non-shadow HIBERNATION began at 02:00:16.123. At 02:56:48 the registered task was Ready, its previous run was December 15 at 05:34:44, and the daemon, wrapper, port and token were absent. Doctor's cooldown had expired naturally. Unlike the [3.0.8 baseline](../phase1/hibernation-test-a-2026-09-07.md), an old signal from December 15 at 05:47:13 remained. It predated hibernation and was left in place. The fresh wrapper wrote a separately observed signal that identified its own PID.
+
+After checking task XML, source hashes and rollback integrity, a one-shot local harness started the configured COMPANION Node command, arguments and MCP environment at **02:58:51.780**. It sent MCP initialize and the initialized notification over stdio. It used a monotonic clock and checked for the IPC files at roughly 50 ms intervals. Only after both appeared did it request status through iai's own authenticated Windows IPC client. No manual task start, direct store query, simulated timer, state dispatch or cooldown edit occurred.
+
+| Elapsed from wrapper launch | Observation |
+| --- | --- |
+| 0.729 s | MCP initialized. |
+| 4.792 s | New wake signal matched the test wrapper's PID. |
+| 15.663 s | Automatic doctor's damper timestamp advanced. Task Scheduler recorded a new run at 02:59:07. |
+| 16.098–17.338 s | Signal changed again, then disappeared during startup. |
+| 17.525 s | Both Windows IPC files were present. |
+| **17.575 s** | Authenticated status returned `ok=true` while the wrapper was alive. The persisted lifecycle was WAKE. Daemon internal status was SLEEP, a separate layer. |
+| 18.904 s | A synthetic first-turn invocation of the installed hook exited zero with 3,119 trimmed context characters and a HEALTHY marker. No UNAVAILABLE or DEGRADED marker appeared. |
+| 18.913 s | The test wrapper exited normally after stdin closed. |
+
+At 03:00:31 the task was Running with one daemon-owned loopback listener, no wrapper and no signal. The automatic cooldown ran until 08:59:07. Both task definitions still matched the backups, demand start remained enabled and login triggers stayed off. The rollback control passed Check. Hermes 1.0.4 still served both profiles, with API and Discord connected and consent unchanged. The automatic doctor timestamp and task transition establish participation. Its detached process exit code was not collected. The observed latency includes the wrapper's automatic recovery delay. This sample gives no guarantee during cooldown or on a different installation.
+
+**First-turn text caveat.** The standalone probe observed U+FFFD. Its Python UTF-8 flag applied only to the hook process. The nested CLI inherited the Windows pipe default of CP1252, while the hook decodes UTF-8. A separate disposable authenticated endpoint supplied synthetic accented and punctuation text to that same hook. The standalone setting produced three replacements despite HEALTHY. The UTF-8 child environment used by Hermes preserved the synthetic text with zero replacements. The original live bytes were not retained, so their source cannot be proved retrospectively. The result establishes hook availability, with no claim of lossless live model delivery. No change was made to the approved hook, gateway or encoding settings. MEM-UTF8 remains closed.
+
+This episode belongs exclusively to OR-LIFE-003b. The earlier independent parked fixture is still the 3.3.0 evidence for OR-LIFE-003a. No personal-memory text, credentials or session identifiers are included.
 
 ## Repository reconciliation
 
@@ -52,7 +75,7 @@ Recheck original hashes, authenticated daemon status and task XML after restorin
 
 ## December 15 follow-up on [#91](https://github.com/S-Pillow/orion-personal-ai/pull/91)
 
-**Natural wake remains unmeasured.** The last live authenticated status at the earlier checkpoint was daemon SLEEP. Persisted wrapper lifecycle is a separate signal. At 08:03, 08:12 and 19:19 Eastern it was DROWSY, non-shadow, since 06:01:47. The task was Running with its last start at 05:34:44, an active daemon process chain, no Node wrapper, both IPC files and a signal dating to 05:47:13. Doctor's six-hour cooldown expired at 09:44:49. No task request, signal deletion, cooldown write, live memory request or idle override was used for these observations.
+**Before the overnight transition.** The last live authenticated status at the earlier checkpoint was daemon SLEEP. Persisted wrapper lifecycle is a separate signal. At 08:03, 08:12 and 19:19 Eastern it was DROWSY, non-shadow, since 06:01:47. The task was Running with its last start at 05:34:44, an active daemon process chain, no Node wrapper, both IPC files and a signal dating to 05:47:13. Doctor's six-hour cooldown expired at 09:44:49. No task request, signal deletion, cooldown write, live memory request or idle override was used for these observations.
 
 For this 3.3.0 installation, the ordinary Windows heartbeat-idle path in `daemon._may_enter_sleep` also tests the effective consolidation window. No learned or manual window appeared in the daemon state. No override was found in the process, user, machine or task definition checked. The package default in `quiet_window.py` is 02:00–06:00 local. The last recorded clean cycle was at 04:50:27. The next ordinary opportunity is December 16 in that window, subject to iai's actual decisions. An elapsed two-hour timer or expired doctor cooldown alone cannot qualify the test. The daemon dispatches `SLEEP_CYCLE_DONE` after a clean cycle with renewed idle checks, then rechecks foreground demand before exiting. A pre-existing signal is consumed at startup in this version. Record its timestamp separately from any new demand. Leave it untouched.
 
@@ -79,6 +102,8 @@ Both queries returned both records, in different order. Times measure the hook s
 
 **Disposition — partial.** This qualifies the transport and native result ordering through the Hermes parser. It does not qualify an approved live hook, full session delivery, model use or the personal corpus. The experiment uses private Python helpers, not a supported Windows installer switch. The direct helper temporarily replaces a module-global embedder inside iai, so it must stay out of the long-lived gateway. Its reduced result cannot establish supersession or anti-hit equivalence. Keep direct retrieval available independently. Do not erase the source, synthesize validity, treat a renderer flag as whole-store health (OR-MEM-009), or fall back to a second query on rejection or timeout.
 
+**Combined size matters.** In a disposable home the unmodified hook produced session-scoped foresight and working-tier text. Appending a vendor block with three synthetic 400-character hits grew a 389-character result to 1,633 and reached Hermes user-message composition intact. A 9,189-character result grew to 10,433, exceeding the default 10,000-character per-hook limit. Hermes saved full text in a temporary spill file and substituted a preview. Both original cache outputs fit. The temporary home was removed. Account for the entire envelope, including escaping and correction markers, before adding any live query context. Keep existing session boundaries and avoid spilling additional private data.
+
 ### Residual operator requirements against merged main `5454c58`
 
 | Draft | Already covered | Remaining disposition |
@@ -101,6 +126,6 @@ python -I -B -m unittest discover -s tests/iai -p test_query_delivery.py
 python -I -B scripts/iai/probe_query_delivery_windows.py $c $hp
 ```
 
-1. **OR-LIFE-003b.** Passively confirm non-shadow HIBERNATION, no daemon or wrapper, task Ready, no port or token, and record the signal and cooldown. Preserve any existing signal and distinguish it from a newly written one. Record any difference from the [clean historical baseline](../phase1/hibernation-test-a-2026-09-07.md). When eligible, time one normal fresh COMPANION wrapper launch through MCP initialization, authenticated status and first-turn delivery. Compare the task last-run and automatic doctor timestamps, lifecycle and context markers. A manual task start cannot establish this result.
+1. **OR-LIFE-003b.** The December 16 natural episode passed. Retain the elapsed measurement and signal history. No repeat is due on the same evidence.
 2. **OR-LIFE-003a.** Keep the two-record parked evidence separate. Any live requalification requires its own independently confirmed natural episode. Verify the vendor source and no state change without revealing personal text. Do not start a wrapper for that read.
 3. **Ambient delivery.** Qualify a Windows-compatible implementation of the same Hermes target before activation. Preserve startup and session-scoped cached context, native attribution, corrections, the data/instruction boundary and fail-quiet behavior. Require supported hook consent and gateway reload evidence under OR-MEM-015 for any changed artifact. No ranking change, reindex, dependency promotion or replay of the Hermes and MEM-UTF8 closures is indicated.
