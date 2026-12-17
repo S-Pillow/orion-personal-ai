@@ -1,6 +1,29 @@
-# MEM-RECALL on Windows, December 15–16, 2026
+# MEM-RECALL on Windows, December 15–17, 2026
 
-**Natural demand wake passed on December 16. Automatic query-aware context delivery remains open.** The workstation runs iai-pme 3.3.0 with two local compatibility edits. The previously accepted 3.0.8 dependency and its 5.887-second wake measurement remain historical reference points. No new dependency version was promoted.
+**Live parked retrieval and demand wake passed in independent episodes. Automatic query-aware delivery passed in staging only.** The workstation runs iai-pme 3.3.0 with two local compatibility edits. The previously accepted 3.0.8 dependency and its 5.887-second wake measurement remain historical reference points. No new dependency version was promoted.
+
+## December 17 independent parked read
+
+**OR-LIFE-003a passed on the installed 3.3.0 CLI.** After the prior wake test, a separate clean cycle completed December 16 at 03:29:21 Eastern. The persisted lifecycle entered non-shadow HIBERNATION at 03:29:21.372. On December 17 at 02:55:26 and immediately before the read at 02:56:28, the vendor task was Ready. No daemon or wrapper was running. No wake signal, port or token existed. A preflight comparison initially mixed Windows time types. Normalizing both to DateTimeOffset fixed that check before any retrieval ran.
+
+The single live read reused the [historical synthetic marker](../phase1/hibernation-test-b-2026-09-07.md) and the [accepted provenance contract](../phase1/or-life-003a-provenance-decision-2026-09-07.md). A private subprocess ran COMPANION's `iai.exe recall ORION_CAPTURE_FRESH_GATEWAY_20260829 --limit 5 --json` against the canonical store with the model cache offline. Its stdout and stderr stayed in memory. Do not print the raw response or put private prompts in command arguments.
+
+- Exit zero after **3.249 seconds**. Valid JSON. All five hits and the top-level response reported `daemon-down-full`. The marker appeared in positions 1, 2 and 3.
+- No signal, IPC file or lifecycle change was observed in 20 ms polling. At 02:56:32 the lifecycle file was byte-identical, the task remained Ready, daemon and wrapper counts were zero and the doctor timestamp was unchanged. Task Scheduler still reported December 16 at 02:59:07 as its last run. Both task definitions matched their backups.
+- This establishes retrieval for a known marker without demand wake. It does not measure general relevance or prove the store is byte-identical. Native reads can emit telemetry. The earlier December 16 demand-wake measurement remains a separate result.
+
+## December 17 staged Windows delivery
+
+**The authenticated later-turn path passed in isolation.** The [staging utility](../../scripts/iai/stage_query_330.py) requires the approved active Python adapter and its matching deployment template, plus the reviewed 3.3.0 IPC, CLI and renderer hashes. It writes one new file outside COMPANION. The output SHA-256 was `1f29187b1860d1d9e49559ada4cd9ad06c9a5319962c3a8c70abc38592f664a2`. No live hook, consent record, scheduler setting or gateway changed.
+
+The candidate leaves first-turn session startup and cache selection in place. On an eligible COMPANION later turn it follows iai's per-turn accelerator contract. It takes at most 512 characters of the current question from Hermes stdin, requests `memory_recall` with limit 3 through the authenticated Windows client, and appends the native renderer's complete block inside a Hermes memory fence. It preserves availability and correction lines. The question never becomes a subprocess argument. No query is added for a foreign profile, identified child or kanban task, disabled accelerator, custom endpoint, absent or partial IPC, rejection, timeout, failed rendering or a combined result over 10,000 characters. The original cache is retained. The guard limits the new addition only. It cannot prevent an original cache that already exceeds the host limit from spilling.
+
+The [isolated probe](../../scripts/iai/probe_query_delivery_windows.py) used the Hermes 1.0.4 `shell_hooks.run_once` test path, native user-message composition, spill handling and output fencing. The temporary encrypted store used synthetic data only. Both unrelated questions returned the matching first record alongside unchanged session cache. Subprocess times were 1.451 and 1.118 seconds. The vendor's cold-structural degradation marker remained visible. The recalled block was removed by Hermes's simulated response scrubber. A 9,889-character cache survived intact. Wrong credentials, partial IPC, absent IPC and empty input preserved the baseline cache. No wake action ran. Six [focused tests](../../tests/iai/test_stage_query_330.py) passed, including exact size, rejection, timeout, routing and input-hash cases.
+
+**Activation remains open.** This is a local compatibility candidate using package internals behind the supported Hermes target. The installed target itself still lacks automatic Windows query delivery. The candidate intentionally leaves parked reads to the existing native read path. The compact offline result loses temporal metadata. Starting another `iai-mcp-core` process to recover richer metadata would open a separate store handle and can seed identity on startup. Neither approach is used as an automatic substitute. Recheck these assumptions on a dependency change.
+
+Before live activation, verify the routed profile and effective context budget, preserve both current hook files and their ACLs, and use the supported consent process for any changed approval. The Hermes shell registry checks event and command pairs. An unchanged command does not prove review of changed file contents. For live acceptance under OR-MEM-015, verify the loaded code via supported gateway restart or demonstrated reload, then compare synthetic later-turn context metadata while IPC is available. Preserve the independent read path. Do not wake the daemon just to exercise a parked hook. If a deployed candidate regresses, restore only the verified hook originals and effective permissions, reconcile consent, and verify the loaded version again.
+
 
 ## December 16 natural Windows demand wake
 
@@ -23,7 +46,7 @@ At 03:00:31 the task was Running with one daemon-owned loopback listener, no wra
 
 **First-turn text caveat.** The standalone probe observed U+FFFD. Its Python UTF-8 flag applied only to the hook process. The nested CLI inherited the Windows pipe default of CP1252, while the hook decodes UTF-8. A separate disposable authenticated endpoint supplied synthetic accented and punctuation text to that same hook. The standalone setting produced three replacements despite HEALTHY. The UTF-8 child environment used by Hermes preserved the synthetic text with zero replacements. The original live bytes were not retained, so their source cannot be proved retrospectively. The result establishes hook availability, with no claim of lossless live model delivery. No change was made to the approved hook, gateway or encoding settings. MEM-UTF8 remains closed.
 
-This episode belongs exclusively to OR-LIFE-003b. The earlier independent parked fixture is still the 3.3.0 evidence for OR-LIFE-003a. No personal-memory text, credentials or session identifiers are included.
+This episode belongs exclusively to OR-LIFE-003b. The December 17 read above covers OR-LIFE-003a. No personal-memory text, credentials or session identifiers are included.
 
 ## Repository reconciliation
 
@@ -122,10 +145,10 @@ $c = Join-Path $env:LOCALAPPDATA 'hermes\profiles\companion'
 # Only for reproducing the new experiment on the matching December 15 installation
 $pm = Join-Path $env:LOCALAPPDATA 'hermes\installs\5855ababc0b02c22\environments'
 $hp = Join-Path $pm 'c4af838ffad34018adfdc7b21b16fb5c\venv\Scripts\python.exe'
-python -I -B -m unittest discover -s tests/iai -p test_query_delivery.py
-python -I -B scripts/iai/probe_query_delivery_windows.py $c $hp
+python -I -B -m unittest discover -s tests/iai -p test_stage_query_330.py
+python -I -B scripts/iai/probe_query_delivery_windows.py $c $hp --staged
 ```
 
 1. **OR-LIFE-003b.** The December 16 natural episode passed. Retain the elapsed measurement and signal history. No repeat is due on the same evidence.
-2. **OR-LIFE-003a.** Keep the two-record parked evidence separate. Any live requalification requires its own independently confirmed natural episode. Verify the vendor source and no state change without revealing personal text. Do not start a wrapper for that read.
-3. **Ambient delivery.** Qualify a Windows-compatible implementation of the same Hermes target before activation. Preserve startup and session-scoped cached context, native attribution, corrections, the data/instruction boundary and fail-quiet behavior. Require supported hook consent and gateway reload evidence under OR-MEM-015 for any changed artifact. No ranking change, reindex, dependency promotion or replay of the Hermes and MEM-UTF8 closures is indicated.
+2. **OR-LIFE-003a.** The December 17 canonical read passed. Retain the vendor's native source label and the separate parked-state evidence.
+3. **Ambient delivery.** Resume from the staged Windows candidate and activation requirements above. No ranking change, reindex, dependency promotion or replay of the Hermes and MEM-UTF8 closures is indicated.

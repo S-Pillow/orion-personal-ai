@@ -21,7 +21,7 @@ CASES = (
 )
 
 
-def launch(profile, hermes_python):
+def launch(profile, hermes_python, staged=False):
     python = profile / "iai/venv/Scripts/python.exe"
     hooks = hermes_python.parents[2] / "workspace/agent/shell_hooks.py"
     assert hashlib.sha256(hooks.read_bytes()).hexdigest() == HOOK_HASH
@@ -40,6 +40,11 @@ def launch(profile, hermes_python):
                    IAI_MCP_CRYPTO_PASSPHRASE=secrets.token_hex(32),
                    HF_HOME=str(hf), HF_HUB_OFFLINE="1", PYTHONUTF8="1",
                    PATH=str(Path(env["SYSTEMROOT"]) / "System32"))
+        if staged:
+            env["PYTHONDONTWRITEBYTECODE"] = "1"
+            subprocess.run([sys.executable, "-I", "-B", SCRIPT.with_name("stage_query_330.py"),
+                            profile, home / "candidate.py"], check=True, timeout=10)
+            env["ORION_TEST_STAGED"] = "1"
         subprocess.run([python, "-I", "-B", SCRIPT, "--fixture", hermes_python],
                        env=env, cwd=home, timeout=150, check=True)
 
@@ -62,11 +67,27 @@ def hermes_turn(python):
     wire = hooks._serialize_payload(EVENT, fields)
     obj = json.loads(wire)
     assert "user_message" not in obj and obj["extra"]["user_message"] == fields["user_message"]
-    command = f'"{python}" -I -B -X utf8 "{SCRIPT}" --query-fixture'
-    raw = hooks._spawn(hooks.ShellHookSpec(event=EVENT, command=command, timeout=30), wire)
+    staged = os.environ.get("ORION_TEST_STAGED") == "1"
+    if staged:
+        assert obj["profile"] == "companion"
+        command = f'"{python}" "{Path.cwd() / "candidate.py"}"'
+    else:
+        command = f'"{python}" -I -B -X utf8 "{SCRIPT}" --query-fixture'
+    spec = hooks.ShellHookSpec(event=EVENT, command=command, timeout=30)
+    raw = hooks.run_once(spec, fields) if staged else hooks._spawn(spec, wire)
     assert raw["returncode"] == 0 and not raw["timed_out"], (raw["returncode"], raw["error"])
-    parsed = hooks._parse_response(EVENT, raw["stdout"])
+    parsed = raw["parsed"] if staged else hooks._parse_response(EVENT, raw["stdout"])
     assert parsed is None or set(parsed) == {"context"}
+    if staged and parsed:
+        from agent.hook_output_spill import spill_if_oversized
+        from agent.turn_context import compose_user_api_content
+        from agent.memory_context import fence_recalled_context
+        context = parsed["context"]
+        assert spill_if_oversized(context, session_id="synthetic") == context
+        wire_text = compose_user_api_content(fields["user_message"], "", context)
+        assert wire_text == fields["user_message"] + "\n\n" + context
+        if "<iai-mcp-recall>" in context:
+            assert "<iai-mcp-recall>" not in fence_recalled_context(wire_text)
     print(json.dumps([parsed, raw["elapsed_seconds"]]))
 
 
@@ -144,6 +165,14 @@ async def experiment(root, hermes_python):
         parsed, elapsed = json.loads(child.stdout)
         return (parsed or {}).get("context", ""), elapsed
 
+    staged = os.environ.get("ORION_TEST_STAGED") == "1"
+    cache = root / ".next-turn-pack.synthetic.cached.md"
+    baseline = "<iai-mcp-foresight>\ncached\n</iai-mcp-foresight>" if staged else ""
+    if staged:
+        cache.write_text("cached", encoding="utf-8")
+        (root / ".next-turn-pack.synthetic.state.json").write_text(
+            json.dumps({"session_id": "synthetic"}), encoding="utf-8")
+
     async def pair(source):
         for cue, marker, _ in CASES:
             block, elapsed = await turn(cue)
@@ -152,7 +181,11 @@ async def experiment(root, hermes_python):
             print(source, "seconds", elapsed, "rows", len(rows), "first match",
                   bool(rows and marker in rows[0]), "marker", marker_line, flush=True)
             assert rows and marker in rows[0] and len(rows) <= 3
-            assert block.startswith("<iai-mcp-recall>\n") and block.endswith("</iai-mcp-recall>")
+            if staged:
+                assert block.startswith(baseline + "\n\n<memory-context>\n")
+                assert block.endswith("</iai-mcp-recall>\n</memory-context>")
+            else:
+                assert block.startswith("<iai-mcp-recall>\n") and block.endswith("</iai-mcp-recall>")
             if source == "daemon-down-full":
                 assert "DEGRADED (unknown)" in block
 
@@ -175,19 +208,35 @@ async def experiment(root, hermes_python):
         try:
             assert addr[0] == "127.0.0.1"
             await pair("authenticated")
+            if staged:
+                working = root / ".working-tier.synthetic.cached.md"
+                cache.write_text("a" * 6100, encoding="utf-8")
+                working.write_text("b" * 3700, encoding="utf-8")
+                large = ("<iai-mcp-foresight>\n" + "a" * 6100 + "\n</iai-mcp-foresight>\n"
+                         "<iai-mcp-working-tier>\n" + "b" * 3700 + "\n</iai-mcp-working-tier>")
+                assert (await turn(CASES[0][0]))[0] == large
+                print("Near-limit cache preserved intact", len(large), flush=True)
+                working.unlink()
+                cache.write_text("cached", encoding="utf-8")
             activity = server.last_activity_ts
             token = _ipc._token_file_path()
             token.write_text(secrets.token_hex(32), encoding="utf-8")
-            assert not (await turn(CASES[0][0]))[0]
+            assert (await turn(CASES[0][0]))[0] == baseline
             token.unlink()
-            assert not (await turn(CASES[0][0]))[0]
+            assert (await turn(CASES[0][0]))[0] == baseline
             assert server.last_activity_ts == activity
-            print("Rejected credential and partial IPC returned no context", flush=True)
+            print("Rejected credential and partial IPC added no context", flush=True)
         finally:
             listener.close()
             await listener.wait_closed()
             _ipc.shutdown_ipc(addr)
     no_wake()
+    if staged:
+        assert (await turn(CASES[0][0]))[0] == baseline
+        assert (await turn(""))[0] == baseline
+        no_wake()
+        print("Staged hook preserved cache without IPC. No wake or direct fallback.")
+        return
     assert not (await turn(CASES[0][0], first=True))[0]
     assert not (await turn(""))[0]
     await pair("daemon-down-full")
@@ -206,4 +255,5 @@ if __name__ == "__main__":
     elif sys.argv[1] == "--query-fixture":
         query_fixture(check_home())
     else:
-        launch(Path(sys.argv[1]).resolve(strict=True), Path(sys.argv[2]).absolute())
+        launch(Path(sys.argv[1]).resolve(strict=True), Path(sys.argv[2]).absolute(),
+               staged=sys.argv[3:] == ["--staged"])
