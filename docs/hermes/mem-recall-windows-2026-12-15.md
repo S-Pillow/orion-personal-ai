@@ -11,7 +11,7 @@ On December 18, [#91](https://github.com/S-Pillow/orion-personal-ai/pull/91) mer
 | [Hermes 1.0.4](hermes-v104-production-cutover-2026-12-15.md) and [MEM-UTF8](mem-utf8-serialization-qualification.md) | Accepted with the documented local changes | Preserve the pinned source, compatibility patch and recovery copies. |
 | iai-pme | Accepted baseline 3.0.8. Installed 3.3.0 with local doctor, wrapper and hook changes | Reconcile all three changes before replacement. Full version qualification remains separate. |
 | MEM-RECALL | Accepted for one natural authenticated wake, an independent parked read and routed automatic later-turn delivery | First-turn availability depends on IPC. Wake timing does not guarantee first-turn context. No automatic start on generic status failure. |
-| MEM-RANK | Open investigation | Compare bare and instruction-bearing cues on isolated synthetic data. Measure native target rank separately from inclusion in the three-hit rendered block. Preserve thresholds, corpus, lifecycle and ranking in production. |
+| [MEM-RANK](mem-rank-windows-2026-12-18.md) | Synthetic investigation recorded | Cue wording and competing records affected native rank. The specific live identifier miss remains unresolved. Preserve thresholds, corpus, lifecycle and ranking in production. |
 
 The next product areas are live voice and reminder recovery. The proposed [companion roadmap](https://github.com/S-Pillow/orion-personal-ai/pull/86) remains separate from the approved v2.9 baseline.
 

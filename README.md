@@ -388,5 +388,5 @@ Reference/code-donor fork. Reuse only proven patterns that still close a current
 ## Resume point
 
 - [Hermes cutover](docs/hermes/hermes-v104-production-cutover-2026-12-15.md) and [MEM-UTF8](docs/hermes/mem-utf8-serialization-qualification.md) are closed for the recorded scope. Use [MEM-RECALL](docs/hermes/mem-recall-windows-2026-12-15.md) for current evidence and recovery.
-- **Next, MEM-RANK.** Measure how cue wording affects the position of a known synthetic target in native iai results and its visibility in the three-hit excerpt. Keep ranking, memory contents, wake policy and the delivered hook unchanged. Reconcile the local adaptations before any future upgrade.
+- **[MEM-RANK investigation](docs/hermes/mem-rank-windows-2026-12-18.md).** In synthetic stores, adding reply instructions could move relevant records below the three-hit excerpt. The installed renderer preserved the expected top-three targets. The live identifier miss remains unexplained. Keep ranking, memory contents, wake policy and the delivered hook unchanged. Reconcile the local adaptations before any future upgrade.
 - Phase 4 live voice and Phase 6 work remain separate. Persistent Goal Mode remains deferred and must not become a second autonomous runtime or authority.
