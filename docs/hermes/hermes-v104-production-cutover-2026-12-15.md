@@ -80,7 +80,9 @@ $b = Join-Path $env:LOCALAPPDATA 'Orion\backups\pre104-20261215'
 3. After both pass, run `& "$b\restore.ps1" -Apply`, then `& "$b\restore-operator.ps1" -Apply`. The first retains the new home as `held-104` and returns the original tree to its installed path. The second returns the three operator scripts and HUD bridge to their baseline bytes. Leave current iai data, credentials and task definitions intact. Never replay the stale launcher PID record.
 4. Recheck the original source SHA, settings, hooks, task XML and manual startup policy. Demand-start the original task if returning to the prior running state. Expect the prior shared Discord host without this new API. Retain the held home to reconcile later sessions before disposal. Do not copy databases over a running store.
 
-## Memory findings and roadmap
+## Memory findings and roadmap at cutover
+
+The following steps describe the December 15 handoff. [December 18 dispositions and current roadmap](mem-recall-windows-2026-12-15.md#merge-record-and-roadmap) supersede the pending review and reproduction instructions here. Hermes 1.0.4 and MEM-UTF8 remain accepted.
 
 Run `python -I -B scripts/iai/probe_hermes_recall_windows.py <COMPANION-home>` with Windows Python. The diagnostic verifies source hashes, redirects the home, store and Windows IPC port file to a temporary directory, and uses only synthetic inputs. No daemon is started.
 
