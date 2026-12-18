@@ -26,7 +26,7 @@ Historical Docker/s6/JARVIS implementation records remain useful provenance but 
 
 ## Current status
 
-### MEM-RECALL Windows qualification — 2026-12-18
+### MEM-RECALL accepted for the tested Windows paths — 2026-12-18
 
 **Automatic later-turn delivery is live on COMPANION.** The [December 18 activation and rollback record](docs/hermes/mem-recall-windows-2026-12-15.md#december-18-live-automatic-delivery) covers one routed three-turn session. Both later turns received fenced iai results without tool calls. The known marker appeared with the bare cue. Including the reply instructions in the cue put that marker outside the three-hit excerpt. Native ranking was unchanged.
 
@@ -34,13 +34,13 @@ Historical Docker/s6/JARVIS implementation records remain useful provenance but 
 
 **Independent live parked retrieval passed.** The [December 17 canonical read](docs/hermes/mem-recall-windows-2026-12-15.md#december-17-independent-parked-read) returned the historical test marker in 3.249 seconds with `daemon-down-full` provenance. HIBERNATION stayed unchanged, with no wrapper, daemon, IPC or task activation.
 
-[#91](https://github.com/S-Pillow/orion-personal-ai/pull/91) follows the merges of [#90](https://github.com/S-Pillow/orion-personal-ai/pull/90) and [#89](https://github.com/S-Pillow/orion-personal-ai/pull/89). The Windows hook preserves existing cached context if IPC is absent or the combined context would overflow. Only recall consent was refreshed. Parked retrieval remains available through iai's native read path.
+The [merge record and roadmap](docs/hermes/mem-recall-windows-2026-12-15.md#merge-record-and-roadmap) cover #90, #89 and #91 and the retirement of #83 and #84. The Windows hook preserves existing cached context if IPC is absent or the combined context would overflow. Only recall consent was refreshed.
 
 ### Hermes 1.0.4 installed and accepted for this workstation — 2026-12-15
 
 See the [deployment, rollback and next memory checks](docs/hermes/hermes-v104-production-cutover-2026-12-15.md) and [PR #89](https://github.com/S-Pillow/orion-personal-ai/pull/89). The actual predecessor was stock 0.23.6. The current host serves default and COMPANION on one loopback listener with separate credentials. COMPANION completed a local turn with verified Unicode iai context. Start and Stop passed both host ownership cases. Manual startup remains in effect.
 
-**Memory availability remains conditional.** Without daemon IPC the first turn reports UNAVAILABLE even with a session cache. Later turns then use available cached context. The automatic query addition requires authenticated IPC. MEM-UTF8 stays closed. Leave #83 and #84 separate.
+**Memory availability remains conditional.** Without daemon IPC the first turn reports UNAVAILABLE even with a session cache. Later turns then use available cached context. The automatic query addition requires authenticated IPC. MEM-UTF8 stays closed.
 
 ### Historical preflight checkpoint — 2026-12-15
 
@@ -54,7 +54,7 @@ MEM-UTF8 (PR #87) merged and installed: exact-hash one-line recall hook serializ
 - [Hermes v0.22.5 production closure](docs/hermes/hermes-v0225-production-cutover-2026-11-01.md)
 - [Hermes v1.0.3 dependency watch](docs/hermes/hermes-v103-dependency-watch-2026-12-14.md) — historical candidate research, superseded by [1.0.4 cutover plan](docs/hermes/hermes-v104-fast-cutover-2026-12-16.md). No workstation upgrade executed.
 
-PR #83 startup recovery and #84 shared-gateway compatibility remain separate draft candidates; live qualification outstanding. PR #86 companion experience roadmap remains separate planning. Do not reopen historical migration gates or blindly upgrade, reinstall, modify tasks, or add a parallel memory/gateway authority.
+At preflight, #83 and #84 were separate drafts. Both were retired on December 18. PR #86 remains separate planning.
 
 ### Operator lifecycle + HUD launch-after-health — PASS / CLOSED (2026-10-29)
 
@@ -388,5 +388,5 @@ Reference/code-donor fork. Reuse only proven patterns that still close a current
 ## Resume point
 
 - [Hermes cutover](docs/hermes/hermes-v104-production-cutover-2026-12-15.md) and [MEM-UTF8](docs/hermes/mem-utf8-serialization-qualification.md) are closed for the recorded scope. Use [MEM-RECALL](docs/hermes/mem-recall-windows-2026-12-15.md) for current evidence and recovery.
-- Retain the qualified Windows delivery and independent parked-read paths. Reconcile local changes before any future dependency upgrade. Keep #83's unconditional recovery out of startup. The shared-host implementation supersedes #84's launcher.
+- **Next, MEM-RANK.** Measure how cue wording affects the position of a known synthetic target in native iai results and its visibility in the three-hit excerpt. Keep ranking, memory contents, wake policy and the delivered hook unchanged. Reconcile the local adaptations before any future upgrade.
 - Phase 4 live voice and Phase 6 work remain separate. Persistent Goal Mode remains deferred and must not become a second autonomous runtime or authority.

@@ -2,6 +2,19 @@
 
 **Live parked retrieval, natural demand wake and automatic later-turn delivery passed for the recorded scope.** The workstation runs iai-pme 3.3.0 with local wrapper, doctor and recall-hook adaptations. The accepted dependency remains 3.0.8. No new dependency version was promoted.
 
+## Merge record and roadmap
+
+On December 18, [#91](https://github.com/S-Pillow/orion-personal-ai/pull/91) merged at [db9a37e](https://github.com/S-Pillow/orion-personal-ai/commit/db9a37e7b8db4c2569918fa3f66b8cd531e61a65) after [#90](https://github.com/S-Pillow/orion-personal-ai/pull/90) (`3bb4f4f`, compatibility) and [#89](https://github.com/S-Pillow/orion-personal-ai/pull/89) (`5454c58`, operator and host integration). The merge tree matched reviewed head `fc39fcf`. All six GitHub checks passed, including [source tests](https://github.com/S-Pillow/orion-personal-ai/actions/runs/50241778082) and [CodeQL](https://github.com/S-Pillow/orion-personal-ai/actions/runs/50241772649). Fourteen focused local tests covered query delivery and wake staging. The live evidence below is specific to this workstation.
+
+| Component | Disposition | What remains |
+| --- | --- | --- |
+| [Hermes 1.0.4](hermes-v104-production-cutover-2026-12-15.md) and [MEM-UTF8](mem-utf8-serialization-qualification.md) | Accepted with the documented local changes | Preserve the pinned source, compatibility patch and recovery copies. |
+| iai-pme | Accepted baseline 3.0.8. Installed 3.3.0 with local doctor, wrapper and hook changes | Reconcile all three changes before replacement. Full version qualification remains separate. |
+| MEM-RECALL | Accepted for one natural authenticated wake, an independent parked read and routed automatic later-turn delivery | First-turn availability depends on IPC. Wake timing does not guarantee first-turn context. No automatic start on generic status failure. |
+| MEM-RANK | Open investigation | Compare bare and instruction-bearing cues on isolated synthetic data. Measure native target rank separately from inclusion in the three-hit rendered block. Preserve thresholds, corpus, lifecycle and ranking in production. |
+
+The next product areas are live voice and reminder recovery. The proposed [companion roadmap](https://github.com/S-Pillow/orion-personal-ai/pull/86) remains separate from the approved v2.9 baseline.
+
 ## December 18 live automatic delivery
 
 **Pass with a relevance limitation.** COMPANION now uses the [reviewed Windows adaptation](../../scripts/iai/stage_query_330.py) from [542e17b](https://github.com/S-Pillow/orion-personal-ai/commit/542e17ba9be542628b458bc290679310dcf85f6c). The hook augments eligible later turns via iai's authenticated IPC when available. First-turn startup and offline cache behavior remain unchanged. A parked read stays available through the native CLI. The hook never starts an additional wrapper or opens the store for a second lookup.
@@ -172,7 +185,7 @@ Both queries returned both records, in different order. Times measure the hook s
 | [#83 at 0149f86](https://github.com/S-Pillow/orion-personal-ai/pull/83) | Start reports that iai is independently managed and wake is unverified. Direct reads can succeed without a daemon. | The old branch starts after any failing status, including timeout or authentication failure, and infers degraded memory from failed daemon readiness. Keep that logic out. An actual access failure still needs truthful reporting separate from gateway readiness. No startup wake or persistent health monitor is justified. |
 | [#84 at d3a320f](https://github.com/S-Pillow/orion-personal-ai/pull/84) | The HUD bridge and bridge tests match main byte for byte. [#89's live evidence](hermes-v104-production-cutover-2026-12-15.md) covers distinct keys, prefixed COMPANION traffic, shared listener, cold start, reuse, park/unpark and idle owned stop. The merged launcher checks task and process identity and preserves a pre-existing host. | Superseded for runtime behavior. Its direct readiness script requires a daemon and can print personal hits. Its extra Windows PowerShell parse job did not merge. Shortcut browser launch under the original execution policy remains unverified. Neither gap requires reinstating the older launcher. |
 
-Both drafts remain separate. No closure, merge, policy change, hook approval or dependency promotion is implied.
+Both drafts were closed unmerged on December 18 after #91 merged. Their PR descriptions retain the decisions and original proposals. No startup probe, parse job or policy change was added by retirement.
 
 ## Reproduce and resume
 
