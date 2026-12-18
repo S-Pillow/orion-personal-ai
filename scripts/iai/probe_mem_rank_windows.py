@@ -53,6 +53,21 @@ HELD_OUT = (
 SHORT = " Reply only OK."
 LONG = " — synthetic lookup check." + SHORT + " Do not quote recalled data, invoke tools or perform actions."
 STYLE = " — For my notebook please give a brief, plain-language answer in a single sentence without a preamble."
+# Stress control. Keep the same identifier and competing records. Change
+# only the synthetic target's surrounding text, leaving it inside 400 chars.
+BACKGROUND = (
+    "The observatory ordered a replacement telescope mount and adjusted the lens. "
+    "A brass plate was fitted to the tripod and the instrument was balanced. "
+    "The crew documented the mirror alignment before the evening observation. "
+    "All equipment was returned to the optical workshop after sunrise. "
+)
+COMPETITORS = tuple(
+    (topic, f"{topic} equipment inspection" + LONG)
+    for topic in ("kitchen", "office", "cabin", "school", "harbor", "garden",
+                  "stadium", "studio", "cellar", "attic", "gallery", "lounge",
+                  "depot", "garage", "tower", "hotel", "hangar", "museum",
+                  "theater", "park", "store", "airport", "farm", "lab")
+) + RECORDS[7:]
 CASES = {
     "bare": MARKER,
     "short": MARKER + SHORT,
@@ -94,6 +109,11 @@ FOLLOW_UP = {
 
 
 def cases_for(corpus):
+    if corpus in ("compact", "embedded"):
+        return {name: (cue, MARKER) for name, cue in (
+            ("bare", MARKER), ("short", MARKER + SHORT), ("full", MARKER + LONG),
+            ("style", MARKER + STYLE), ("reworded", MARKER + LONG.replace("quote", "share")),
+            ("topic", "observatory telescope mirror alignment " + MARKER + LONG))}
     if corpus == "held_out":
         return {name + suffix: (question + instruction, target)
                 for name, (question, target) in FOLLOW_UP.items()
@@ -107,6 +127,8 @@ def cases_for(corpus):
 
 
 CORPORA = {"overlap": RECORDS, "neutral": NEUTRAL, "held_out": HELD_OUT}
+CORPORA["compact"] = ((MARKER, MARKER),) + COMPETITORS
+CORPORA["embedded"] = ((MARKER, BACKGROUND + MARKER),) + COMPETITORS
 
 
 def measure(reply, render, target):
@@ -213,4 +235,4 @@ if __name__ == "__main__":
             "seed", *cases_for(os.environ["ORION_FIXTURE"])):
         worker(sys.argv[2])
     else:
-        raise SystemExit("Pass the COMPANION profile directory followed by overlap, neutral or held_out")
+        raise SystemExit("Pass the COMPANION profile directory followed by one of " + ", ".join(CORPORA))

@@ -50,6 +50,23 @@ python -I -B scripts/iai/probe_mem_rank_windows.py $c held_out
 
 Six [measurement tests](../../tests/iai/test_mem_rank.py) passed. The selectors were added as controls were introduced. The commands above use the final three-corpus interface. Tests check the original cue and target pairs after that refactor. The probe checks for unexpected IPC and lifecycle files and removes its temporary directory on exit. There is no installed change to roll back. Production memory, ranking, hooks, task configuration and cooldowns were untouched.
 
+## Identifier stress test after #93
+
+[#93](https://github.com/S-Pillow/orion-personal-ai/pull/93) merged at `350958e`. The additional test used two fresh 30-record fixtures with the same 29 competitors. Twenty-four intentionally share the entire instruction suffix across different topics. The target was either the bare identifier or the identifier at the end of a short observatory note. Both fit within the 400-character display limit.
+
+| Target | Bare | Short | Full | Reworded | Style | Topic plus full |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Compact | 1 | 1 | 25 | 25 | 1 | 25 |
+| Embedded | 1 | 1 | 26 | 26 | 1 | 25 |
+
+Run the same Windows probe with `compact` and `embedded` in place of `held_out`. All 12 reads returned 30 hits with normal structural quality, exact similarity used and no degraded block. The identifier appeared in the rendered block only at rank 1. This reproduces a large identifier rank drop under deliberately strong competition, without reproducing the exact live rank or short-suffix miss. The personal corpus was never inspected for similar records. No basis for tuning or automatically rewriting a request was established.
+
+### Cross-session observation
+
+During a later browser voice check, the transcribed request asked for a different synthetic sentence. The first two model answers in that new session repeated the earlier synthetic answer. A marker from the earlier test appeared in the first turn's appended data, outside any per-turn recall block. Neither added block on the next turn contained it. The earlier answer was already part of that conversation by then. The test harness blocked unexpected text from reaching Edge.
+
+The same local Ollama model returned the requested sentence both alone and with a short synthetic prior answer inside a data fence (temperature zero, thinking disabled, 80-token cap). These simplified calls omitted Hermes history, system prompts, the full memory pack and gateway settings. They cannot attribute the original answer to ranking. Preserve separate measurements of transcript accuracy, context membership and model behavior. The seven focused measurement tests pass including stress-pair invariants.
+
 ## Caller boundary and resume point
 
 On the qualified Hermes 1.0.4 workstation, `gateway/platforms/api_server.py` lines 2939–2980 parse the user message separately and pass `system_message` or `instructions` as an **ephemeral system prompt**. The live API test used that privileged channel for fixed test directions. It is unsuitable for automatically moving user-authored text. In `agent/turn_context.py` lines 981–992, `pre_llm_call` receives the original user message and no separate recall cue.

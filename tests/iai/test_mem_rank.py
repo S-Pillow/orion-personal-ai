@@ -63,3 +63,13 @@ class MeasurementTests(unittest.TestCase):
                 self.assertLessEqual(len(cue), 512)
                 if corpus != "held_out":
                     self.assertEqual((cue, target), (probe.CASES[name], probe.TARGETS[name]))
+
+    def test_marker_stress_pairs(self):
+        self.assertEqual(probe.cases_for("compact"), probe.cases_for("embedded"))
+        self.assertEqual(probe.CORPORA["compact"][1:], probe.CORPORA["embedded"][1:])
+        for name in ("compact", "embedded"):
+            records = probe.CORPORA[name]
+            self.assertEqual(len(records), 30)
+            self.assertEqual(sum(probe.MARKER in t for _, t in records), 1)
+            self.assertIn(probe.MARKER, records[0][1][:400])
+            self.assertEqual(len(probe.cases_for(name)), 6)
