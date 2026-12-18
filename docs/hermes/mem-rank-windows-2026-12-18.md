@@ -50,8 +50,10 @@ python -I -B scripts/iai/probe_mem_rank_windows.py $c held_out
 
 Six [measurement tests](../../tests/iai/test_mem_rank.py) passed. The selectors were added as controls were introduced. The commands above use the final three-corpus interface. Tests check the original cue and target pairs after that refactor. The probe checks for unexpected IPC and lifecycle files and removes its temporary directory on exit. There is no installed change to roll back. Production memory, ranking, hooks, task configuration and cooldowns were untouched.
 
-## Resume point
+## Caller boundary and resume point
 
-Preserve the current three-hit block and native retrieval. When using the already verified API route, response-only directions can travel separately in `instructions`. This keeps them out of the recall cue on that route. No automatic splitting or rewriting has been qualified for ordinary user messages.
+On the qualified Hermes 1.0.4 workstation, `gateway/platforms/api_server.py` lines 2939–2980 parse the user message separately and pass `system_message` or `instructions` as an **ephemeral system prompt**. The live API test used that privileged channel for fixed test directions. It is unsuitable for automatically moving user-authored text. In `agent/turn_context.py` lines 981–992, `pre_llm_call` receives the original user message and no separate recall cue.
 
-For the next evidence review, use the four new questions as regression examples and retain both positive and negative controls. The unresolved question is whether ordinary COMPANION requests would benefit from a supported separate cue field. Establish that a caller already supplies that distinction and preserves the full user request before proposing a product change. No dependency promotion or memory repair follows from these results.
+The [HUD chat handler](../../hud/orion_hud_bridge.py#L616-L630) accepts the user's input and the [bridge](../../hud/orion_hud_bridge.py#L671-L677) forwards only that input. No distinct user-level cue exists on this path. Preserve the request, current three-hit block and native retrieval. Do not promote user text or expose a system-prompt field to the browser.
+
+Keep the four new questions as regression examples with both positive and negative controls. Revisit integration if a supported, user-level cue becomes available or a reproducible failure on representative ordinary requests warrants a specific proposal. No dependency promotion or memory repair follows from these results.
