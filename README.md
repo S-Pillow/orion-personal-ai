@@ -26,19 +26,21 @@ Historical Docker/s6/JARVIS implementation records remain useful provenance but 
 
 ## Current status
 
-### MEM-RECALL Windows qualification — 2026-12-17
+### MEM-RECALL Windows qualification — 2026-12-18
+
+**Automatic later-turn delivery is live on COMPANION.** The [December 18 activation and rollback record](docs/hermes/mem-recall-windows-2026-12-15.md#december-18-live-automatic-delivery) covers one routed three-turn session. Both later turns received fenced iai results without tool calls. The known marker appeared with the bare cue. Including the reply instructions in the cue put that marker outside the three-hit excerpt. Native ranking was unchanged.
 
 **Natural demand wake passed on the locally corrected iai 3.3.0 installation.** From real Windows HIBERNATION, one fresh COMPANION wrapper triggered automatic doctor and the registered task. Authenticated readiness took **17.575 seconds**. The [overnight record](docs/hermes/mem-recall-windows-2026-12-15.md#december-16-natural-windows-demand-wake) separates wake, the first-turn text caveat and independent parked reads. The accepted iai dependency remains 3.0.8.
 
 **Independent live parked retrieval passed.** The [December 17 canonical read](docs/hermes/mem-recall-windows-2026-12-15.md#december-17-independent-parked-read) returned the historical test marker in 3.249 seconds with `daemon-down-full` provenance. HIBERNATION stayed unchanged, with no wrapper, daemon, IPC or task activation.
 
-[#91](https://github.com/S-Pillow/orion-personal-ai/pull/91) follows the merges of [#90](https://github.com/S-Pillow/orion-personal-ai/pull/90) and [#89](https://github.com/S-Pillow/orion-personal-ai/pull/89). A [staged Windows hook](docs/hermes/mem-recall-windows-2026-12-15.md#december-17-staged-windows-delivery) delivered the expected first record on both authenticated synthetic queries. It preserves the existing cache if IPC is absent or the combined context would overflow. The live hook and consent remain unchanged. Parked retrieval remains available through iai's native read path.
+[#91](https://github.com/S-Pillow/orion-personal-ai/pull/91) follows the merges of [#90](https://github.com/S-Pillow/orion-personal-ai/pull/90) and [#89](https://github.com/S-Pillow/orion-personal-ai/pull/89). The Windows hook preserves existing cached context if IPC is absent or the combined context would overflow. Only recall consent was refreshed. Parked retrieval remains available through iai's native read path.
 
 ### Hermes 1.0.4 installed and accepted for this workstation — 2026-12-15
 
 See the [deployment, rollback and next memory checks](docs/hermes/hermes-v104-production-cutover-2026-12-15.md) and [PR #89](https://github.com/S-Pillow/orion-personal-ai/pull/89). The actual predecessor was stock 0.23.6. The current host serves default and COMPANION on one loopback listener with separate credentials. COMPANION completed a local turn with verified Unicode iai context. Start and Stop passed both host ownership cases. Manual startup remains in effect.
 
-**Memory availability remains conditional.** With daemon IPC absent the first turn reports UNAVAILABLE even with a session cache. Later-turn delivery uses available cached context and does not select it from the current question. The new diagnostic uses synthetic paths. MEM-UTF8 stays closed. Leave #83 and #84 separate.
+**Memory availability remains conditional.** Without daemon IPC the first turn reports UNAVAILABLE even with a session cache. Later turns then use available cached context. The automatic query addition requires authenticated IPC. MEM-UTF8 stays closed. Leave #83 and #84 separate.
 
 ### Historical preflight checkpoint — 2026-12-15
 
@@ -386,5 +388,5 @@ Reference/code-donor fork. Reuse only proven patterns that still close a current
 ## Resume point
 
 - [Hermes cutover](docs/hermes/hermes-v104-production-cutover-2026-12-15.md) and [MEM-UTF8](docs/hermes/mem-utf8-serialization-qualification.md) are closed for the recorded scope. Use [MEM-RECALL](docs/hermes/mem-recall-windows-2026-12-15.md) for current evidence and recovery.
-- Next, verify the staged Windows hook under routed COMPANION conditions and qualify live activation with supported consent and reload evidence. Preserve independent parked reads. Keep #83's unconditional recovery out of startup. The shared-host implementation supersedes #84's launcher.
+- Retain the qualified Windows delivery and independent parked-read paths. Reconcile local changes before any future dependency upgrade. Keep #83's unconditional recovery out of startup. The shared-host implementation supersedes #84's launcher.
 - Phase 4 live voice and Phase 6 work remain separate. Persistent Goal Mode remains deferred and must not become a second autonomous runtime or authority.

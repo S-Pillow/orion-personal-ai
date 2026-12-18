@@ -94,6 +94,26 @@ class QueryStageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             stage.candidate(stage.ANCHOR)
 
+    def test_installed_copy_is_exact_and_exclusive(self):
+        with TemporaryDirectory() as tmp:
+            profile = Path(tmp) / "profile"
+            active = profile / "agent-hooks" / stage.HOOK
+            template = profile / "iai/venv/Lib/site-packages/iai_mcp/_deploy/hooks" / stage.HOOK
+            output = Path(tmp) / "candidate.py"
+            data = b"already installed"
+            for path in (active, template):
+                path.parent.mkdir(parents=True)
+                path.write_bytes(data)
+            with patch.object(stage, "DEPENDENCIES", {}), patch.object(
+                    stage, "INSTALLED_HASH", stage.sha256(data).hexdigest()):
+                self.assertEqual(stage.stage(profile, output), stage.INSTALLED_HASH)
+                self.assertEqual(output.read_bytes(), data)
+                with self.assertRaises(FileExistsError):
+                    stage.stage(profile, output)
+                template.write_bytes(b"changed")
+                with self.assertRaises(ValueError):
+                    stage.stage(profile, Path(tmp) / "another.py")
+
 
 if __name__ == "__main__":
     unittest.main()

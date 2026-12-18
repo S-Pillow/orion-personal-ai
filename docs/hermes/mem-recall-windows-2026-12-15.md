@@ -1,6 +1,44 @@
-# MEM-RECALL on Windows, December 15–17, 2026
+# MEM-RECALL on Windows, December 15–18, 2026
 
-**Live parked retrieval and demand wake passed in independent episodes. Automatic query-aware delivery passed in staging only.** The workstation runs iai-pme 3.3.0 with two local compatibility edits. The previously accepted 3.0.8 dependency and its 5.887-second wake measurement remain historical reference points. No new dependency version was promoted.
+**Live parked retrieval, natural demand wake and automatic later-turn delivery passed for the recorded scope.** The workstation runs iai-pme 3.3.0 with local wrapper, doctor and recall-hook adaptations. The accepted dependency remains 3.0.8. No new dependency version was promoted.
+
+## December 18 live automatic delivery
+
+**Pass with a relevance limitation.** COMPANION now uses the [reviewed Windows adaptation](../../scripts/iai/stage_query_330.py) from [542e17b](https://github.com/S-Pillow/orion-personal-ai/commit/542e17ba9be542628b458bc290679310dcf85f6c). The hook augments eligible later turns via iai's authenticated IPC when available. First-turn startup and offline cache behavior remain unchanged. A parked read stays available through the native CLI. The hook never starts an additional wrapper or opens the store for a second lookup.
+
+The owner authorized activation after staging. The local model and listener, routed command, idle host, source hashes, task definitions and permissions were checked first. Private backups cover the active recall script, its matching package template and the original consent record. The active script and template were replaced individually under a COMPANION park. Both changed from `d3f862a0f975492d94bdaafc859a2d5fe174e8e6ea7898c18c4053348db6966d` to `1f29187b1860d1d9e49559ada4cd9ad06c9a5319962c3a8c70abc38592f664a2`. Effective file ACLs matched the recorded originals. The pair is not a single atomic filesystem transaction.
+
+Hermes's `shell_hooks.revoke` and `record_consent_from_config` refreshed the previously approved recall command only, with explicit opt-in on that single entry. The recorded mtime matched the new script. Capture approval was unchanged. The native `hermes -p companion gateway stop` and `start` operations parked and reloaded COMPANION on the same shared host. The following live evidence confirms the newly loaded behavior under OR-MEM-015. No global hook auto-approval was enabled.
+
+### Routed evidence
+
+A single synthetic session went through the local COMPANION API and configured Ollama model. Each turn returned HTTP 200 and an OK reply. There were no tool messages. Only redacted measurements of the API-bound user context were recorded. Ordinary local session persistence and native capture can occur.
+
+| Turn | Trimmed appended characters | Observation |
+| --- | ---: | --- |
+| First | 3,109 | HEALTHY startup payload, no per-turn query block. |
+| Later, marker plus reply instructions in the message | 873 | Fenced recall block. The target was absent from the rendered excerpt. Replaying the same cue through native IPC produced exactly the injected block. The target was 29th of 30 returned hits. |
+| Later, same marker alone with separate API instructions | 1,699 | Fenced recall block contained the known test marker **after removing the typed prompt**. The independent native comparison for this cue found the marker at positions 1, 2, 3 and 37 of 41. |
+
+The renderer selects at most three hits. A hit can contain several Markdown lines. The native client can return more hits than the request's limit. Neither line counts nor the presence of the marker in the original question were used as proof of injection. Both query blocks were within budget, with no spill preview, replacement character or degraded marker observed. The cookie-authenticated HUD returned the synthetic session without the private sidecar field or recall tags. This verifies delivery on this route. It does not establish general recall accuracy or prove how a model used the supplied text. No prompt rewriting, score adjustment, filtering of ranked hits, reindex or store repair was applied.
+
+COMPANION startup itself created a normal wrapper and the vendor task ran at 01:34:41 Eastern. Persisted lifecycle was WAKE at 01:34:43. No manual daemon start or cooldown adjustment occurred. After the third turn, both profiles were served, API and Discord were connected, one daemon-owned loopback IPC listener and one wrapper were present, no doctor was active and the original task XML still matched. The wake-specific rollback checker correctly refused to operate with an active wrapper. Its two installed source hashes matched the retained candidates by read-only comparison. The **separate hook** rollback check passed.
+
+### Hook rollback
+
+In PowerShell 7 on this workstation, use the private control after verifying its SHA-256. Check mode is read-only. Restore requires the matching idle shared host, current task definitions and unchanged recovery inputs. It parks COMPANION, restores the two original hook artifacts, refreshes only that command's consent through Hermes and brings the profile back. Keep the historical consent copy for comparison. Do not copy an old allowlist over newer approvals.
+
+```powershell
+$q = Join-Path $env:LOCALAPPDATA 'Orion\backups\pre104-20261215\query330-20261218'
+$control = Join-Path $q 'query330-control.ps1'
+if ((Get-FileHash $control).Hash -ne '92F340C17D0186ABDFDEA4A71934115B98F22C7B2F1D19629A22DCCB31A8053F') { throw 'Control drift' }
+& $control -Mode Check
+# Only if rollback is required
+# & $control -Mode Restore
+```
+
+Restore was not needed. The updated staging utility reproduces the installed digest from the backup, or copies the already-qualified hook to a new isolated destination. Seven focused tests passed. The historical probe guards recognize both reviewed versions and continue to reject unreviewed inputs. Reconcile all three local compatibility changes before any future reinstall or upgrade.
+
 
 ## December 17 independent parked read
 
@@ -20,7 +58,7 @@ The candidate leaves first-turn session startup and cache selection in place. On
 
 The [isolated probe](../../scripts/iai/probe_query_delivery_windows.py) used the Hermes 1.0.4 `shell_hooks.run_once` test path, native user-message composition, spill handling and output fencing. The temporary encrypted store used synthetic data only. Both unrelated questions returned the matching first record alongside unchanged session cache. Subprocess times were 1.451 and 1.118 seconds. The vendor's cold-structural degradation marker remained visible. The recalled block was removed by Hermes's simulated response scrubber. A 9,889-character cache survived intact. Wrong credentials, partial IPC, absent IPC and empty input preserved the baseline cache. No wake action ran. Six [focused tests](../../tests/iai/test_stage_query_330.py) passed, including exact size, rejection, timeout, routing and input-hash cases.
 
-**Activation remains open.** This is a local compatibility candidate using package internals behind the supported Hermes target. The installed target itself still lacks automatic Windows query delivery. The candidate intentionally leaves parked reads to the existing native read path. The compact offline result loses temporal metadata. Starting another `iai-mcp-core` process to recover richer metadata would open a separate store handle and can seed identity on startup. Neither approach is used as an automatic substitute. Recheck these assumptions on a dependency change.
+**Staging limitation.** This local adaptation uses package internals behind the supported Hermes target. The unmodified vendor target lacks automatic Windows query delivery. Parked reads use the existing native read path. The compact offline result loses temporal metadata. Starting another `iai-mcp-core` process to recover richer metadata would open a separate store handle and can seed identity on startup. Neither approach is used as an automatic substitute. Recheck these assumptions on a dependency change.
 
 Before live activation, verify the routed profile and effective context budget, preserve both current hook files and their ACLs, and use the supported consent process for any changed approval. The Hermes shell registry checks event and command pairs. An unchanged command does not prove review of changed file contents. For live acceptance under OR-MEM-015, verify the loaded code via supported gateway restart or demonstrated reload, then compare synthetic later-turn context metadata while IPC is available. Preserve the independent read path. Do not wake the daemon just to exercise a parked hook. If a deployed candidate regresses, restore only the verified hook originals and effective permissions, reconcile consent, and verify the loaded version again.
 
@@ -151,4 +189,4 @@ python -I -B scripts/iai/probe_query_delivery_windows.py $c $hp --staged
 
 1. **OR-LIFE-003b.** The December 16 natural episode passed. Retain the elapsed measurement and signal history. No repeat is due on the same evidence.
 2. **OR-LIFE-003a.** The December 17 canonical read passed. Retain the vendor's native source label and the separate parked-state evidence.
-3. **Ambient delivery.** Resume from the staged Windows candidate and activation requirements above. No ranking change, reindex, dependency promotion or replay of the Hermes and MEM-UTF8 closures is indicated.
+3. **Ambient delivery.** The December 18 routed session passed for automatic authenticated delivery. Cue wording can materially change relevance. Preserve the three-hit renderer and evaluate relevance separately if warranted. No ranking change, reindex, dependency promotion or replay of the Hermes and MEM-UTF8 closures is indicated.

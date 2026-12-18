@@ -14,8 +14,10 @@ import tempfile
 def launch(profile):
     python = profile / "iai/venv/Scripts/python.exe"
     hook = profile / "agent-hooks/iai-mcp-hermes-recall.py"
-    assert hashlib.sha256(hook.read_bytes()).hexdigest().upper() == (
-        "D3F862A0F975492D94BDAAFC859A2D5FE174E8E6EA7898C18C4053348DB6966D")
+    assert hashlib.sha256(hook.read_bytes()).hexdigest().upper() in {
+        "D3F862A0F975492D94BDAAFC859A2D5FE174E8E6EA7898C18C4053348DB6966D",
+        "1F29187B1860D1D9E49559ADA4CD9AD06C9A5319962C3A8C70ABC38592F664A2",
+    }
     model = "models--BAAI--bge-small-en-v1.5"
     cache = Path.home() / ".cache/huggingface/hub" / model
     assert cache.is_dir()
@@ -69,7 +71,8 @@ async def run(home, hook):
     before = lifecycle_state_path().read_bytes()
 
     def delivered(cue, first):
-        payload = {"session_id": "unseen", "extra": {"user_message": cue, "is_first_turn": first}}
+        payload = {"hook_event_name": "pre_llm_call", "profile": "companion",
+                   "session_id": "unseen", "extra": {"user_message": cue, "is_first_turn": first}}
         child = subprocess.run([sys.executable, "-I", "-B", str(hook)],
                                input=json.dumps(payload).encode(), capture_output=True,
                                timeout=32, check=True)

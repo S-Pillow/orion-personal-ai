@@ -12,8 +12,8 @@ import sys
 import tempfile
 
 
-def check_file(path, expected):
-    if hashlib.sha256(path.read_bytes()).hexdigest().lower() != expected.lower():
+def check_file(path, *expected):
+    if hashlib.sha256(path.read_bytes()).hexdigest() not in {v.lower() for v in expected}:
         raise ValueError("Unreviewed adapter or IPC implementation")
 
 
@@ -24,7 +24,8 @@ def main():
     hook = profile / "agent-hooks/iai-mcp-hermes-recall.py"
     venv = profile / "iai/venv"
     package = venv / "Lib/site-packages/iai_mcp"
-    check_file(hook, "D3F862A0F975492D94BDAAFC859A2D5FE174E8E6EA7898C18C4053348DB6966D")
+    check_file(hook, "D3F862A0F975492D94BDAAFC859A2D5FE174E8E6EA7898C18C4053348DB6966D",
+               "1F29187B1860D1D9E49559ADA4CD9AD06C9A5319962C3A8C70ABC38592F664A2")
     check_file(package / "_ipc.py", "3122E681BEB042A595F853674A6F8977B7FF88B226E33AF5BDBFCF9C554ADD80")
     check_file(package / "cli/_capture.py", "CA8F0D1C7B9C18D1427EBA6FB27359AE833B759A4ABAE7912825C938FA29DCBC")
     check_file(package / "cli/__init__.py", "03618E1EDA819BECD90F28DD2BFAC29970EDB322ABD984D87D0B752CF4CD50D8")
@@ -41,7 +42,8 @@ def main():
                    PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1")
 
         def run(first, question):
-            payload = {"session_id": "probe", "extra": {"is_first_turn": first,
+            payload = {"hook_event_name": "pre_llm_call", "profile": "companion",
+                       "session_id": "probe", "extra": {"is_first_turn": first,
                                                         "user_message": question}}
             result = subprocess.run(
                 [str(venv / "Scripts/python.exe"), "-I", "-B", str(hook)],

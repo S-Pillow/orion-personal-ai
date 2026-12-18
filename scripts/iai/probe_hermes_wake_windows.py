@@ -18,8 +18,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 
-def verify(path, digest):
-    if hashlib.sha256(path.read_bytes()).hexdigest() != digest.lower():
+def verify(path, *digests):
+    if hashlib.sha256(path.read_bytes()).hexdigest() not in {v.lower() for v in digests}:
         raise ValueError("Unreviewed source: " + path.name)
 
 
@@ -32,7 +32,8 @@ def launch(profile, candidate):
     if candidate is None and hashlib.sha256((pkg / "_wrapper/index.js").read_bytes()).hexdigest() == (
             "68894bb3255fa3408706c96595e57910056242cae4e156ff86c6651a8522b4cc"):
         candidate = pkg
-    verify(hook, "D3F862A0F975492D94BDAAFC859A2D5FE174E8E6EA7898C18C4053348DB6966D")
+    verify(hook, "D3F862A0F975492D94BDAAFC859A2D5FE174E8E6EA7898C18C4053348DB6966D",
+           "1F29187B1860D1D9E49559ADA4CD9AD06C9A5319962C3A8C70ABC38592F664A2")
     for name, digest in {
         "_wrapper/index.js": "9C0BC17A4DDC9B4A9C406CD79D31C355F052A05A6C1E54D31FF9F20DB113C720",
         "_ipc.py": "3122E681BEB042A595F853674A6F8977B7FF88B226E33AF5BDBFCF9C554ADD80",

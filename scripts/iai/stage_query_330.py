@@ -5,6 +5,7 @@ from pathlib import Path
 
 HOOK = "iai-mcp-hermes-recall.py"
 HOOK_HASH = "d3f862a0f975492d94bdaafc859a2d5fe174e8e6ea7898c18c4053348db6966d"
+INSTALLED_HASH = "1f29187b1860d1d9e49559ada4cd9ad06c9a5319962c3a8c70abc38592f664a2"
 DEPENDENCIES = {
     "_deploy/hooks/_recall_render.py": "5703a11d3eee527c7edf2d07cac210153c5fd32da3f6355e9cffb8b7d0967ed0",
     "cli/__init__.py": "03618e1eda819becd90f28dd2bfac29970edb322abd984d87d0b752cf4cd50d8",
@@ -96,7 +97,11 @@ def stage(profile, output):
     source = active.read_bytes()
     if source != (package / "_deploy/hooks" / HOOK).read_bytes():
         raise ValueError("Active hook differs from template")
-    data = candidate(source)
+    # After deployment, qualify the actual installed bytes in the same
+    # isolated harness. Never insert the accelerator a second time.
+    data = source if sha256(source).hexdigest() == INSTALLED_HASH else candidate(source)
+    if sha256(data).hexdigest() != INSTALLED_HASH:
+        raise ValueError("Unexpected query hook output")
     with output.open("xb") as f:
         f.write(data)
     return sha256(data).hexdigest()
