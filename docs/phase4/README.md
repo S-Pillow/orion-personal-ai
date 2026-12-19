@@ -1,11 +1,11 @@
 # Phase 4 documentation
 
-This directory contains two kinds of Phase 4 records:
+Start with the [Hermes 1.0.4 voice checkpoint](companion-voice-104-2026-12-19.md) under PRD v2.9. The following index records earlier phases.
 
-1. **Current PRD v2.8 Phase 4 work** for native Hermes voice + wake.
+1. **PRD v2.8 Phase 4 work** for native Hermes voice + wake.
 2. **Historical archive material** from the earlier Jarvis/HUD and container-era implementation direction.
 
-## Current PRD v2.8 Phase 4
+## PRD v2.8 Phase 4
 
 Current-phase records:
 

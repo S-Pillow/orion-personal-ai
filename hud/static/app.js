@@ -1143,7 +1143,8 @@ async function createSession() {
     setCore("LINKING", "Creating persisted Hermes session...");
     const payload = await api("/api/orion/sessions", {
       method: "POST",
-      body: JSON.stringify({ title: "orion-hud-main" }),
+      // Hermes rejects reuse of a title held by an existing session.
+      body: JSON.stringify({ title: `Orion chat · ${new Date().toISOString()}` }),
     });
     const id = extractId(payload);
     if (!id) throw new Error("Hermes created a session without an id");

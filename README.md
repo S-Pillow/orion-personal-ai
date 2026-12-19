@@ -171,9 +171,9 @@ Latest merged Phase 3 composition commit:
 
 `ef1ae1156c32c4f5afdd0a6d6568577f1498eb6a`
 
-### Phase 4 — native Hermes voice foundation partially accepted; final live voice acceptance deferred
+### Phase 4 — live speech transport verified, physical acceptance open
 
-Phase 4 remains open, but its current state is narrower than the earlier wake-training experiment.
+The [December 19 voice checkpoint](docs/phase4/companion-voice-104-2026-12-19.md) records the installed Hermes PM extras, browser exercise and rollback. The normal operator launcher still serves the typed HUD.
 
 Accepted / merged:
 
@@ -184,11 +184,11 @@ Accepted / merged:
 
 Deferred / not yet merge-ready:
 
-- draft PR #16 contains the Orion push-to-talk voice foundation and remains unmerged;
+- this optional wrapper adapts draft #16 to the current HUD. Leave #16 unmerged to avoid overlapping changes;
 - live PTT already proved microphone -> Hermes STT -> same persisted conversation session -> visible reply;
 - active-run interruption by PTT was observed;
-- final audible spoken-reply / Speak Replies OFF / audible-barge-in acceptance is deferred under issue #19 because Edge TTS was intermittently unavailable during an ISP/provider-path outage;
-- direct Edge TTS and direct P4-04A audio round-trip later recovered without an Orion/Hermes code change, so the remaining gate is runtime acceptance under stable connectivity rather than another speculative code patch.
+- synthetic Chromium PTT verified transcription, an OFF turn without a speech request, playback through the end, and a separate mid-playback interruption on the live COMPANION route;
+- issue #19 remains open for a human audibility check, next-turn awareness after interruption and normal launcher integration. Edge may receive reply text when spoken replies are explicitly enabled.
 
 Wake status:
 
