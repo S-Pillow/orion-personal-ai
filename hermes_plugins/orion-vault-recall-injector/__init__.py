@@ -138,25 +138,46 @@ def _looks_like_followup(text: str) -> bool:
     return len(words) <= 24 and bool(_FOLLOWUP_RE.search(text))
 
 
-def _stem(word: str) -> str:
-    if len(word) > 4 and word.endswith(("ies", "ied")):
-        return word[:-3] + "y"
-    for suffix in ("ing", "ed", "es", "s"):
-        if suffix == "s" and word.endswith("ss"):
-            break
-        if len(word) > len(suffix) + 2 and word.endswith(suffix):
-            word = word[: -len(suffix)]
-            # stopp -> stop, runn -> run
-            if suffix in ("ing", "ed") and len(word) > 2 and word[-1] == word[-2] \
-                    and word[-1] not in "aeiouls":
-                word = word[:-1]
-            break
-    return word[:-1] if len(word) > 3 and word.endswith("e") else word
+MIN_BASE_CHARS = 4
+
+
+def _word_forms(word: str) -> set[str]:
+    """The word plus regular-inflection bases of at least MIN_BASE_CHARS letters.
+
+    Two words share a form only when they are identical or one is a regular
+    -s/-es/-ies/-ed/-ing inflection of the other. Nothing is collapsed to an
+    artificial stem, so unrelated short words (new/news, car/care) never meet.
+    """
+    forms = {word}
+    candidates = []
+    if word.endswith(("ies", "ied")):
+        candidates.append(word[:-3] + "y")
+    if word.endswith("es"):
+        candidates.append(word[:-2])
+    if word.endswith("s") and not word.endswith("ss"):
+        candidates.append(word[:-1])
+    if word.endswith("ed"):
+        candidates += [word[:-2], word[:-1]]
+    if word.endswith("ing"):
+        candidates += [word[:-3], word[:-3] + "e"]
+    for base in list(candidates):
+        if len(base) > 2 and base[-1] == base[-2] and word.endswith(("ed", "ing")):
+            candidates.append(base[:-1])
+    forms.update(base for base in candidates if len(base) >= MIN_BASE_CHARS)
+    return forms
+
+
+def _forms(words: Iterable[str]) -> set[str]:
+    return {form for word in words for form in _word_forms(word)}
+
+
+def _shares_word(a: str, b: str) -> bool:
+    return bool(_forms(_content_words(a)) & _forms(_content_words(b)))
 
 
 def _content_words(text: str) -> set[str]:
     words = re.findall(r"[a-z0-9]+", text.lower().replace("'s", ""))
-    return {_stem(word) for word in words if len(word) >= 3 and word not in _STOPWORDS}
+    return {word for word in words if len(word) >= 3 and word not in _STOPWORDS}
 
 
 def _is_underspecified(text: str) -> bool:
@@ -510,13 +531,13 @@ def _supported_sources(
     if not scored:
         return []
     best = max(score for score, _ in scored)
-    cue_words = _content_words(support_text)
+    cue_forms = _forms(_content_words(support_text))
     kept = []
     for score, source in scored:
         if score < best - SOURCE_SCORE_MARGIN:
             continue
         if score < STRONG_RECALL_SCORE and not (
-            cue_words & _content_words(str(source.get("content") or ""))
+            cue_forms & _forms(_content_words(str(source.get("content") or "")))
         ):
             continue
         kept.append(source)

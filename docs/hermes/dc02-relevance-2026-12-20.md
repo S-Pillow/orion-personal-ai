@@ -32,13 +32,13 @@ The original two-note probe cases on 0.3.0: first, follow-up, and switch each ge
 1. **Unresolved references.** Without history, a message is not searched when it has a pronoun-like reference (it, that, this, one, again…) and at most one content word, or a continuation marker (and…, what about…, remind me…, other) and no content word. "What about the fence?" names its topic and is searched. The hook returns `status="needs_context"`, telling the model to ask which topic is meant if the user is asking about notes or a past decision, and otherwise to answer normally.
 2. **History only when needed.** History is added to the search cue only when the message has at most one content word. Self-contained messages are searched alone.
 3. **Single-topic evidence.** Sources more than `SOURCE_SCORE_MARGIN` (0.06) below the best eligible score are dropped. The smallest observed lead of a correct note was 0.074.
-4. **Word support for weaker matches.** Below `STRONG_RECALL_SCORE` (0.85), a source is supplied only if it shares a content word (stopwords removed, simple suffix stemming) with the user's message or, for follow-ups, the prior messages. The search wrapper and role labels do not count.
+4. **Word support for weaker matches.** Below `STRONG_RECALL_SCORE` (0.85), a source is supplied only if it shares a content word (stopwords removed, simple suffix stemming) with the user's message or, for follow-ups, the prior messages. The search wrapper and role labels do not count. Words match only when identical or when one is a regular -s/-es/-ies/-ed/-ing inflection of the other with a base of at least four letters; nothing is collapsed to a shared stem.
 
 `MIN_RECALL_SCORE` (0.50), source resolution, wrappers and statuses are unchanged.
 
 ## Known limits
 
-- The stemmer handles regular forms (leave/leaves, run/running, try/tries, bake/baking) but not irregular ones (tooth/teeth, buy/bought) or very short words (use/used).
+- Word matching covers regular inflections of bases with four or more letters (leave/leaves, stop/stopped, battery/batteries, bake/baking). Shorter bases (run/running, use/used, pie/pies) and irregular forms (tooth/teeth, buy/bought) do not match; the trade favours never pairing unrelated words (new/news, car/care).
 - Word overlap cannot tell senses apart: "bank password" matched a food bank note, "medications I'm allergic to" matched the dog's allergy note. The model receives one weak note and must say it does not answer.
 - A close runner-up sharing a word is still supplied (held-out `h_boat`).
 - A paraphrase sharing no word with its note and scoring below 0.85 would be withheld. None occurred in either set.

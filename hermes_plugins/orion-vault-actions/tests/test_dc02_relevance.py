@@ -156,10 +156,16 @@ class DC02RelevanceTests(unittest.TestCase):
 
     def test_content_words_ignore_question_and_vault_words(self):
         self.assertEqual(plugin._content_words("What do my notes say about it?"), set())
-        for a, b in (("leave", "leaves"), ("run", "running"), ("stop", "stopped"),
-                     ("try", "tries"), ("bake", "baking"), ("line", "lines"), ("pass", "passing")):
-            self.assertEqual(plugin._content_words(a), plugin._content_words(b), (a, b))
+        for a, b in (("leave", "leaves"), ("stop", "stopped"), ("battery", "batteries"),
+                     ("bake", "baking"), ("line", "lines"), ("pass", "passing"),
+                     ("cookie", "cookies"), ("string", "strings"), ("plan", "planned"),
+                     ("buzz", "buzzing"), ("provide", "provided"), ("hope", "hoping")):
+            self.assertTrue(plugin._shares_word(a, b), (a, b))
+        for a, b in (("news", "new"), ("care", "car"), ("hope", "hopping"),
+                     ("string", "str"), ("bus", "busy"), ("wing", "win")):
+            self.assertFalse(plugin._shares_word(a, b), (a, b))
         self.assertEqual(plugin._content_words("Biscuit's vet"), {"biscuit", "vet"})
+        self.assertEqual(plugin._content_words("Remind me about the fence"), {"fence"})
 
 
 if __name__ == "__main__":
