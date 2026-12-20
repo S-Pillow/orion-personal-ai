@@ -21,6 +21,8 @@ foreach ($requiredPath in @(
     $sourceHudHelper,
     $sourceHudBridge,
     $sourceHudProjection,
+    (Join-Path $sourceHudRoot "reminder_adapter.py"),
+    (Join-Path $sourceHudRoot "reminder_projection.py"),
     (Join-Path $sourceHudStatic "index.html")
 )) {
     if (-not (Test-Path -LiteralPath $requiredPath)) {
@@ -46,6 +48,9 @@ Copy-Item -LiteralPath $sourceStop -Destination $stopDest -Force
 Copy-Item -LiteralPath $sourceHudHelper -Destination $hudHelperDest -Force
 Copy-Item -LiteralPath $sourceHudBridge -Destination $hudBridgeDest -Force
 Copy-Item -LiteralPath $sourceHudProjection -Destination $hudProjectionDest -Force
+foreach ($module in @("reminder_adapter.py", "reminder_projection.py")) {
+    Copy-Item -LiteralPath (Join-Path $sourceHudRoot $module) -Destination $hudInstallRoot -Force
+}
 Copy-Item -Path (Join-Path $sourceHudStatic "*") -Destination $hudStaticDest -Recurse -Force
 
 $desktop = [Environment]::GetFolderPath("Desktop")

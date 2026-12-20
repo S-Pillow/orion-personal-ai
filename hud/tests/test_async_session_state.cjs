@@ -332,15 +332,20 @@ test("Enter submission cannot start a second turn during a recovered active run"
 
 test("status refresh cannot set READY after a streamed turn starts during reconciliation", async () => {
   const response = deferred(), entered = deferred();
+  const jobs = deferred();
+  let jobReads = 0;
   const { context, state, calls } = harness(["refreshStatus"], {
     api: async () => ({ hermes: { online: true, detailed: { status: "ok" } } }),
     refreshDiscovery: async () => {}, refreshSessions: async () => {},
+    refreshReminders: () => { jobReads += 1; return jobs.promise; },
     setHermesOnline: () => {}, syncSystemWorkspace: () => {},
     reconcileReconnectState: () => { entered.resolve(); return response.promise; },
   });
   Object.assign(context.ui, { workspaceReadiness: {}, bridgeValue: {}, credentialValue: {} });
   const pending = context.refreshStatus();
   await entered.promise;
+  assert.equal(jobReads, 1);
+  jobs.resolve(true);
   state.streaming = true;
   response.resolve(false);
   await pending;
