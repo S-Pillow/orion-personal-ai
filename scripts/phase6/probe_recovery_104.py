@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from unittest.mock import patch
 
 
 def check(condition, label):
@@ -28,6 +29,61 @@ def worker(step):
           and queue.queue_path().resolve().is_relative_to(home)
           and db.resolve() == home / "cron/executions.db",
           "unexpected cron location")
+    if step in ("save_failure", "restart_after_failure"):
+        from cron.occurrences import completed_occurrence
+        effects = home / "effects.txt"
+
+        def record_effect(job, content, for_failure):
+            with effects.open("a", encoding="ascii") as stream:
+                stream.write(job["id"] + "\n")
+
+        if step == "save_failure":
+            check(not path.exists(), "fresh store required")
+            now = datetime.now(timezone.utc)
+            jobs.create_job(prompt="synthetic", name="save failure", deliver="local",
+                            schedule=(now + timedelta(minutes=10)).isoformat())
+            job, = jobs.load_jobs()
+            slot = (now - timedelta(seconds=10)).isoformat()
+            job["next_run_at"] = job["schedule"]["run_at"] = slot
+            jobs.save_jobs([job])
+            due, = jobs.get_due_jobs()
+            check(jobs.claim_job_for_fire(due["id"], occurrence=slot), "first claim")
+            attempt = ledger.create_execution(job["id"], source="scheduled", scheduled_instant=slot)
+            eid = attempt["id"]
+            ledger.mark_execution_running(eid)
+            queue.enqueue(eid, job, "synthetic")
+            ledger.finish_execution(eid, success=True, delivery_outcome="queued")
+            check(queue.drain(record_effect) == 1, "synthetic effect")
+            before = path.read_bytes()
+
+            def interrupted_replace(src, dst):
+                check(Path(dst).resolve() == path.resolve() and Path(src).is_file(), "replace scope")
+                raise OSError("synthetic replacement failure")
+
+            with patch.object(jobs, "atomic_replace", interrupted_replace):
+                try:
+                    jobs.mark_job_run(job["id"], True, execution_id=eid)
+                except OSError as exc:
+                    check(str(exc) == "synthetic replacement failure", "unexpected failure")
+                else:
+                    raise RuntimeError("save fault missed")
+            check(path.read_bytes() == before, "partial job store")
+            print("post-effect replacement fault preserved previous bytes")
+        else:
+            job, = jobs.load_jobs()
+            slot = job["schedule"]["run_at"]
+            entry, = ledger.list_executions()
+            check(entry["delivery_outcome"] == "delivered" and completed_occurrence(job, slot),
+                  "missing durable evidence")
+            # Discount the short-lived claim in this disposable retry. The
+            # exact occurrence ledger must independently prevent re-dispatch.
+            check(not jobs.claim_job_for_fire(job["id"], occurrence=slot, claim_ttl_seconds=0),
+                  "second claim")
+            check(not jobs.get_due_jobs() and queue.drain(record_effect) == 0, "restart replay")
+            check(effects.read_text(encoding="ascii").splitlines() == [job["id"]], "effect count")
+            print("restart preserved one delivered occurrence, no second claim or callback")
+        return
+
     if step == "seed":
         check(not path.exists(), "fresh store required")
         check(jobs.parse_schedule("1m")["kind"] == "interval", "duration semantics changed")
@@ -139,7 +195,7 @@ def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--child":
         worker(sys.argv[2])
         return
-    check(len(sys.argv) == 2, "Pass the qualified Hermes PM interpreter")
+    check(len(sys.argv) == 2 or sys.argv[2:] == ["--save-failure"], "Pass the qualified Hermes PM interpreter")
     python = Path(sys.argv[1]).resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="orion-rem-") as tmp:
         home = Path(tmp).resolve()
@@ -147,7 +203,9 @@ def main():
         env.update(dict.fromkeys(("HOME", "USERPROFILE", "TEMP", "TMP", "APPDATA",
                                   "LOCALAPPDATA", "HERMES_HOME"), str(home)))
         env["PATH"] = str(Path(env["SYSTEMROOT"]) / "System32")
-        for step in ("seed", "run", "recover", "verify", "corrupt"):
+        steps = (("save_failure", "restart_after_failure") if "--save-failure" in sys.argv
+                 else ("seed", "run", "recover", "verify", "corrupt"))
+        for step in steps:
             subprocess.run([python, "-I", "-B", Path(__file__).resolve(), "--child", step],
                            check=True, env=env, cwd=home, timeout=60)
 
