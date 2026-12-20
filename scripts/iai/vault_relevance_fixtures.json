@@ -1,0 +1,530 @@
+{
+ "design": {
+  "notes": {
+   "Orchard.md": "For the community orchard harvest we decided to meet by the copper gate. The harvest starts at seven on Saturday. Bring the wicker baskets to collect apples.",
+   "Rehearsal.md": "The winter choir rehearsal takes place in the upstairs library on Wednesday. The accompanist will bring the spare sheet music in a yellow folder.",
+   "Car service.md": "The Subaru is due for its 60,000 mile service at Hillcrest Auto. They quoted 410 dollars including the timing belt inspection. Drop it off before 8 am on the 14th.",
+   "Garden plan.md": "Spring garden plan: tomatoes go in the south raised bed, peppers along the fence, and basil in the clay pots by the back step. Start seedlings indoors in early March.",
+   "Book club.md": "Book club picked The Remains of the Day for January. We meet at Dana's house on the second Thursday. I volunteered to bring lemon bars.",
+   "Wifi.md": "The guest wifi network is called Lighthouse-Guest. The router sits on the shelf above the printer in the office. Reboot it by unplugging for thirty seconds.",
+   "Mom birthday.md": "Mom's birthday dinner is at Luigi's on Elm Street. Reservation for six at 6:30 pm under my name. She wants the tiramisu, so call ahead to make sure they have it.",
+   "Furnace.md": "The furnace filter is a 16x25x1 MERV 8. Replace it every three months. The last change was in October, so the next one is due in January.",
+   "Passport.md": "Passport renewal: the form is DS-82, the fee is 130 dollars, and the photos are in the top desk drawer. Mail it from the post office on Main Street.",
+   "Running.md": "Half marathon training: long runs on Sunday mornings, tempo run on Tuesday, easy miles Thursday. Target race pace is 9 minutes per mile.",
+   "Dog.md": "Biscuit's heartworm pill is given on the first of every month. Her vet is Dr. Patel at Riverside Animal Clinic. She is allergic to chicken-based treats.",
+   "Kitchen remodel.md": "Kitchen remodel: we chose white oak cabinets and a soapstone counter. The contractor, Marcus, starts demolition on March 3. Budget cap is 28,000 dollars.",
+   "Recipe chili.md": "Chili recipe: two pounds of ground beef, two cans of kidney beans, one can of crushed tomatoes, three tablespoons of chili powder, and a square of dark chocolate. Simmer for two hours.",
+   "Neighbors.md": "The neighbors at 42 Birch are Tom and Alicia. They have a spare key to our side door. Their kids are Owen and Mia.",
+   "Work offsite.md": "The team offsite is at the lakeside lodge in Hartwell. Shuttle leaves the office at 9 am Friday. Bring a laptop charger and hiking shoes.",
+   "Insurance.md": "Home insurance renews in April with Granite Mutual. The policy deductible is 1,000 dollars. The agent's name is Priya.",
+   "Bike.md": "The road bike needs new brake pads, the Shimano 105 kind. The spare tube is in the garage cabinet next to the paint cans.",
+   "Photo backup.md": "Family photos back up to the external drive labeled ARCHIVE every Sunday night. The second copy lives in the cloud folder named Photos-Master.",
+   "Trip Maine.md": "Maine trip in August: we rent the cabin on Little Pond for one week. Check-in is Saturday at 4 pm. The canoe paddles are under the porch.",
+   "Piano.md": "Piano lessons for Leo are on Mondays at 4:15 with Ms. Ortega. He is working on the Clementi sonatina. Practice goal is twenty minutes a day.",
+   "Taxes.md": "Tax documents go in the blue accordion folder. The accountant is Gerald Moss, and the appointment is set for March 20. Bring the 1099 forms and the charity receipts.",
+   "Bees.md": "The beehive inspection happens every ten days in summer. Smoker fuel is pine needles. The queen in hive two is marked with a green dot.",
+   "Podcast ideas.md": "Podcast episode ideas: the history of lighthouses, how sourdough starters work, and an interview with the retired ferry captain from Pier Seventeen.",
+   "Volunteer.md": "Food bank volunteering is the third Saturday of each month from 9 to noon. Park behind the church, not in the front lot. Wear closed-toe shoes.",
+   "Chess.md": "Chess club meets Tuesday evenings at the community center. I am practicing the Caro-Kann defense. My rating is around 1450.",
+   "Solar.md": "Solar quote from Brightline: 22 panels, about 8.8 kilowatts, estimated payback of eleven years. The roof faces south-west.",
+   "Grandpa stories.md": "Grandpa told the story of the flood of 1955, when the river rose to the second step of the church. He rowed the neighbors to the high school gym.",
+   "Workshop.md": "The table saw blade is a 40-tooth combination blade. The dust collector hose connects with the blue quick-release clamp. Always unplug before changing blades.",
+   "Sourdough.md": "Sourdough starter is fed at 1:1:1 every morning. Bake day is Saturday. The levain is ready when it doubles in about five hours.",
+   "Ferry.md": "The late island ferry on Friday leaves from Pier Seventeen. On weekdays it uses Pier Nine. Buy tickets at the kiosk, not on board."
+  },
+  "cases": {
+   "s_orchard": {
+    "question": "What did I write about where to meet for the community orchard harvest?",
+    "history": [],
+    "expect": "Orchard.md"
+   },
+   "s_choir": {
+    "question": "Where is the winter choir rehearsal?",
+    "history": [],
+    "expect": "Rehearsal.md"
+   },
+   "s_car": {
+    "question": "How much did Hillcrest quote for the car service?",
+    "history": [],
+    "expect": "Car service.md"
+   },
+   "s_filter": {
+    "question": "What size furnace filter do I need?",
+    "history": [],
+    "expect": "Furnace.md"
+   },
+   "s_passport": {
+    "question": "What form do I use for the passport renewal?",
+    "history": [],
+    "expect": "Passport.md"
+   },
+   "s_vet": {
+    "question": "Who is Biscuit's vet?",
+    "history": [],
+    "expect": "Dog.md"
+   },
+   "s_tax": {
+    "question": "When is my appointment with the accountant?",
+    "history": [],
+    "expect": "Taxes.md"
+   },
+   "s_wifi": {
+    "question": "What's the guest wifi network called?",
+    "history": [],
+    "expect": "Wifi.md"
+   },
+   "s_ferry": {
+    "question": "Where does the late Friday ferry leave from?",
+    "history": [],
+    "expect": "Ferry.md"
+   },
+   "s_piano": {
+    "question": "When are Leo's piano lessons?",
+    "history": [],
+    "expect": "Piano.md"
+   },
+   "p_mom": {
+    "question": "Where are we taking my mother out to eat for her birthday?",
+    "history": [],
+    "expect": "Mom birthday.md"
+   },
+   "p_kitchen": {
+    "question": "What countertop material did we pick for the kitchen?",
+    "history": [],
+    "expect": "Kitchen remodel.md"
+   },
+   "p_neighbors": {
+    "question": "Who has a copy of our house key?",
+    "history": [],
+    "expect": "Neighbors.md"
+   },
+   "p_offsite": {
+    "question": "What time does the bus to the company retreat leave?",
+    "history": [],
+    "expect": "Work offsite.md"
+   },
+   "p_bike": {
+    "question": "Which brake parts does my bicycle need?",
+    "history": [],
+    "expect": "Bike.md"
+   },
+   "p_volunteer": {
+    "question": "When do I help out at the food pantry?",
+    "history": [],
+    "expect": "Volunteer.md"
+   },
+   "p_cabin": {
+    "question": "When can we get into the lake cabin this summer?",
+    "history": [],
+    "expect": "Trip Maine.md"
+   },
+   "p_bread": {
+    "question": "How often do I feed my bread starter?",
+    "history": [],
+    "expect": "Sourdough.md"
+   },
+   "p_grandpa": {
+    "question": "What did my grandfather do during the big flood?",
+    "history": [],
+    "expect": "Grandpa stories.md"
+   },
+   "p_running": {
+    "question": "What pace am I aiming for in the half?",
+    "history": [],
+    "expect": "Running.md"
+   },
+   "u_dentist": {
+    "question": "What do my notes say about my dentist's phone number?",
+    "history": [],
+    "expect": null
+   },
+   "u_gym": {
+    "question": "What's my gym membership number?",
+    "history": [],
+    "expect": null
+   },
+   "u_flight": {
+    "question": "When is my flight to Denver?",
+    "history": [],
+    "expect": null
+   },
+   "u_password": {
+    "question": "What is the password for the bank website?",
+    "history": [],
+    "expect": null
+   },
+   "u_allergy": {
+    "question": "What medications am I allergic to?",
+    "history": [],
+    "expect": null
+   },
+   "u_wedding": {
+    "question": "Where is Sarah's wedding being held?",
+    "history": [],
+    "expect": null
+   },
+   "u_salary": {
+    "question": "What raise did I negotiate last year?",
+    "history": [],
+    "expect": null
+   },
+   "u_plumber": {
+    "question": "What's the plumber's name?",
+    "history": [],
+    "expect": null
+   },
+   "n_dog_food": {
+    "question": "What brand of dog food does Biscuit eat?",
+    "history": [],
+    "expect": null
+   },
+   "n_choir_time": {
+    "question": "What time does choir rehearsal start?",
+    "history": [],
+    "expect": null
+   },
+   "n_car_color": {
+    "question": "What color is the Subaru?",
+    "history": [],
+    "expect": null
+   },
+   "n_chess_opp": {
+    "question": "Who did I play at chess club last week?",
+    "history": [],
+    "expect": null
+   },
+   "n_solar_cost": {
+    "question": "What is the total price of the solar installation?",
+    "history": [],
+    "expect": null
+   },
+   "n_book_feb": {
+    "question": "What book did the club choose for February?",
+    "history": [],
+    "expect": null
+   },
+   "f_start": {
+    "question": "And when does it start?",
+    "history": [],
+    "expect": null
+   },
+   "f_where": {
+    "question": "Where was that again?",
+    "history": [],
+    "expect": null
+   },
+   "f_cost": {
+    "question": "How much did it cost?",
+    "history": [],
+    "expect": null
+   },
+   "f_who": {
+    "question": "Who's bringing it?",
+    "history": [],
+    "expect": null
+   },
+   "f_what_about": {
+    "question": "What about the other one?",
+    "history": [],
+    "expect": null
+   },
+   "f_remind": {
+    "question": "Remind me what we decided.",
+    "history": [],
+    "expect": null
+   },
+   "h_orchard": {
+    "question": "And when does it start?",
+    "history": [
+     {
+      "role": "user",
+      "content": "What did I write about where to meet for the community orchard harvest?"
+     },
+     {
+      "role": "assistant",
+      "content": "We meet by the copper gate."
+     }
+    ],
+    "expect": "Orchard.md"
+   },
+   "h_car": {
+    "question": "When do I drop it off?",
+    "history": [
+     {
+      "role": "user",
+      "content": "How much did Hillcrest quote for the car service?"
+     },
+     {
+      "role": "assistant",
+      "content": "They quoted 410 dollars."
+     }
+    ],
+    "expect": "Car service.md"
+   },
+   "h_mom": {
+    "question": "What dessert does she want?",
+    "history": [
+     {
+      "role": "user",
+      "content": "Where is Mom's birthday dinner?"
+     },
+     {
+      "role": "assistant",
+      "content": "At Luigi's on Elm Street."
+     }
+    ],
+    "expect": "Mom birthday.md"
+   },
+   "h_passport": {
+    "question": "Where are the photos?",
+    "history": [
+     {
+      "role": "user",
+      "content": "What form do I use for the passport renewal?"
+     },
+     {
+      "role": "assistant",
+      "content": "Form DS-82."
+     }
+    ],
+    "expect": "Passport.md"
+   },
+   "h_switch": {
+    "question": "What about the book club, where do we meet?",
+    "history": [
+     {
+      "role": "user",
+      "content": "Where is the winter choir rehearsal?"
+     },
+     {
+      "role": "assistant",
+      "content": "In the upstairs library."
+     }
+    ],
+    "expect": "Book club.md"
+   }
+  }
+ },
+ "held_out": {
+  "notes": {
+   "Boat.md": "The sailboat is moored at slip C-14 at Harbor Point Marina. Winter storage starts November 1. The outboard needs fresh fuel stabilizer before then.",
+   "Aunt June.md": "Aunt June moved to Tucson in May. Her new phone line is landline only. She prefers letters to email and loves postcards of lighthouses.",
+   "Fence.md": "The backyard fence quote from Cedar Line was 3,200 dollars for 140 feet of six-foot privacy fence. The HOA requires approval before work begins.",
+   "Coffee.md": "Pour-over ratio is 1 to 16, water at 205 degrees. The burr grinder setting is 18 for the Chemex. Beans come from Northbound Roasters.",
+   "Lease.md": "Office lease at 210 Mill Street renews on June 30. Rent goes up three percent. Notice to leave must be given ninety days in advance.",
+   "Camping.md": "Camping checklist: two-person tent, the green sleeping pads, water filter, bear canister, headlamps with spare batteries, and the folding stove.",
+   "Daughter school.md": "Maya's parent-teacher conference is on October 9 at 3:40 with Mr. Okafor in room 112. Ask about the reading group and the science fair.",
+   "Investments.md": "Retirement account rebalancing happens every January. Target mix is seventy percent stocks and thirty percent bonds.",
+   "Snow.md": "The snowblower takes 5W-30 oil. The shear pins are in the coffee can on the garage shelf. Start it once in November to check it runs.",
+   "Guitar.md": "Guitar strings are D'Addario 10-46. Setup is due every spring at Riff Shop. I am learning the solo from Hotel California slowly.",
+   "Water heater.md": "The water heater was installed in 2016 and is a 50-gallon gas unit. Flush the tank every year in September. Anode rod check is overdue.",
+   "Recipe pancakes.md": "Pancakes: two cups flour, two eggs, one and a half cups buttermilk, two tablespoons sugar, two teaspoons baking powder. Rest the batter ten minutes.",
+   "Hiking.md": "The Ridge Loop trail is 7.4 miles with 1,900 feet of climbing. Park at the north trailhead. Bring microspikes after October.",
+   "Doctor visit.md": "Annual physical scheduled for February 12 at 8:15 with Dr. Lindqvist at Northside Clinic. Fast for twelve hours beforehand for blood work.",
+   "Printer.md": "The office printer uses the 206XL toner cartridges. Order them from the supplier portal. The printer's IP address is fixed at 192.168.1.40.",
+   "Gift ideas.md": "Gift ideas for Sam: a cast iron skillet, the new Murakami novel, or noise cancelling headphones. Budget about 120 dollars.",
+   "Chickens.md": "The hens lay about five eggs a day. Layer feed is in the metal bin. Close the coop door at dusk to keep the raccoons out.",
+   "Conference.md": "The design conference is in Austin, April 3 to 5. Hotel is the Driskill, confirmation code held by Jenna. Talk slot is Thursday afternoon.",
+   "Paint colors.md": "Living room paint is Benjamin Moore Pale Oak, eggshell finish. The trim is Chantilly Lace in semi-gloss. Leftover cans are in the basement.",
+   "Lawn.md": "Lawn schedule: fertilize in April and September, overseed in early fall, mow high at three and a half inches. The mower blade was sharpened in May."
+  },
+  "cases": {
+   "s_slip": {
+    "question": "Which slip is the sailboat in?",
+    "history": [],
+    "expect": "Boat.md"
+   },
+   "s_fence": {
+    "question": "How much was the fence quote?",
+    "history": [],
+    "expect": "Fence.md"
+   },
+   "s_grind": {
+    "question": "What grinder setting do I use for the Chemex?",
+    "history": [],
+    "expect": "Coffee.md"
+   },
+   "s_conf": {
+    "question": "When is Maya's parent-teacher conference?",
+    "history": [],
+    "expect": "Daughter school.md"
+   },
+   "s_oil": {
+    "question": "What oil does the snowblower take?",
+    "history": [],
+    "expect": "Snow.md"
+   },
+   "s_toner": {
+    "question": "Which toner does the office printer use?",
+    "history": [],
+    "expect": "Printer.md"
+   },
+   "s_physical": {
+    "question": "When is my annual physical?",
+    "history": [],
+    "expect": "Doctor visit.md"
+   },
+   "s_paint": {
+    "question": "What paint color is the living room?",
+    "history": [],
+    "expect": "Paint colors.md"
+   },
+   "p_aunt": {
+    "question": "How does my aunt like to be contacted?",
+    "history": [],
+    "expect": "Aunt June.md"
+   },
+   "p_hike": {
+    "question": "How long is the loop trail on the ridge?",
+    "history": [],
+    "expect": "Hiking.md"
+   },
+   "p_hens": {
+    "question": "How many eggs are the chickens producing?",
+    "history": [],
+    "expect": "Chickens.md"
+   },
+   "p_rent": {
+    "question": "How much notice do I need to give before moving out of the office?",
+    "history": [],
+    "expect": "Lease.md"
+   },
+   "p_tank": {
+    "question": "How often should I drain the hot water tank?",
+    "history": [],
+    "expect": "Water heater.md"
+   },
+   "p_present": {
+    "question": "What could I get Sam as a present?",
+    "history": [],
+    "expect": "Gift ideas.md"
+   },
+   "p_grass": {
+    "question": "How short should I cut the grass?",
+    "history": [],
+    "expect": "Lawn.md"
+   },
+   "p_stocks": {
+    "question": "What is my target split between equities and fixed income?",
+    "history": [],
+    "expect": "Investments.md"
+   },
+   "u_vin": {
+    "question": "What's the VIN on my truck?",
+    "history": [],
+    "expect": null
+   },
+   "u_cat": {
+    "question": "When is the cat due for her shots?",
+    "history": [],
+    "expect": null
+   },
+   "u_mortgage": {
+    "question": "What's my mortgage interest rate?",
+    "history": [],
+    "expect": null
+   },
+   "u_locker": {
+    "question": "What's my gym locker combination?",
+    "history": [],
+    "expect": null
+   },
+   "u_birthday": {
+    "question": "When is my brother's birthday?",
+    "history": [],
+    "expect": null
+   },
+   "u_recipe": {
+    "question": "How do I make lasagna?",
+    "history": [],
+    "expect": null
+   },
+   "n_boat_name": {
+    "question": "What is the sailboat named?",
+    "history": [],
+    "expect": null
+   },
+   "n_guitar_brand": {
+    "question": "What brand is my guitar?",
+    "history": [],
+    "expect": null
+   },
+   "n_hotel_price": {
+    "question": "How much is the hotel for the Austin conference?",
+    "history": [],
+    "expect": null
+   },
+   "f_when": {
+    "question": "When is it again?",
+    "history": [],
+    "expect": null
+   },
+   "f_which": {
+    "question": "Which one did we pick?",
+    "history": [],
+    "expect": null
+   },
+   "f_and": {
+    "question": "And how much was that?",
+    "history": [],
+    "expect": null
+   },
+   "h_boat": {
+    "question": "When does storage start?",
+    "history": [
+     {
+      "role": "user",
+      "content": "Which slip is the sailboat in?"
+     },
+     {
+      "role": "assistant",
+      "content": "Slip C-14 at Harbor Point Marina."
+     }
+    ],
+    "expect": "Boat.md"
+   },
+   "h_conf": {
+    "question": "Who is it with?",
+    "history": [
+     {
+      "role": "user",
+      "content": "When is Maya's parent-teacher conference?"
+     },
+     {
+      "role": "assistant",
+      "content": "October 9 at 3:40."
+     }
+    ],
+    "expect": "Daughter school.md"
+   },
+   "h_switch": {
+    "question": "What about the fence, how much was the quote?",
+    "history": [
+     {
+      "role": "user",
+      "content": "Which slip is the sailboat in?"
+     },
+     {
+      "role": "assistant",
+      "content": "Slip C-14."
+     }
+    ],
+    "expect": "Fence.md"
+   },
+   "h_doctor": {
+    "question": "Do I need to fast?",
+    "history": [
+     {
+      "role": "user",
+      "content": "When is my annual physical?"
+     },
+     {
+      "role": "assistant",
+      "content": "February 12 at 8:15."
+     }
+    ],
+    "expect": "Doctor visit.md"
+   }
+  }
+ }
+}

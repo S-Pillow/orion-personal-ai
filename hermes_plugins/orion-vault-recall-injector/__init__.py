@@ -22,7 +22,7 @@ import threading
 from pathlib import Path
 from typing import Any, Dict, Iterable
 
-PLUGIN_VERSION = "0.2.0"
+PLUGIN_VERSION = "0.3.0"
 IAI_MCP_SERVER = "iai-mcp"
 IAI_RECALL_TOOL = "memory_recall"
 
@@ -41,6 +41,11 @@ MAX_RECALL_CANDIDATES = 12
 MAX_VAULT_FILES = 5000
 MAX_SOURCE_FILE_BYTES = 2_000_000
 MIN_SURFACE_CHARS = 40
+# Measured on a 30-note, 45-question native iai 3.3.0 fixture (bge-small):
+# every supported answer led the next note by >= 0.074, and every unrelated
+# note below STRONG_RECALL_SCORE shared no content word with the question.
+SOURCE_SCORE_MARGIN = 0.06
+STRONG_RECALL_SCORE = 0.85
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +55,27 @@ _FOLLOWUP_RE = re.compile(
     r"|^\s*(?:and|what about|how about|why|when|where|which)\b"
     r")"
 )
+
+# A message that points back at something and carries at most one content
+# word cannot be searched on its own.
+_REFERENCE_RE = re.compile(
+    r"(?i)(?:"
+    r"\b(?:it|its|that|this|those|these|them|they|there|she|he|her|him|his"
+    r"|one|same|other|again|then|earlier|above|previous)\b"
+    r"|^\s*(?:and|also|so|what about|how about|remind me)\b"
+    r")"
+)
+
+_STOPWORDS = frozenset("""
+a about above after again all also am an and any are as at be been being but
+by can could did do does doing done for from get got had has have having he her
+here him his how i if in into is it its just me might more most my no not now
+of on one only or other our out over same say says said she should so some still
+such than that the their them then there these they this those to too up us
+very was we were what when where which while who whom why will with would you
+your yours again earlier above previous remind decide decided decision note
+notes vault write wrote written tell told know want wanted thing things back
+""".split())
 
 _MUTATION_REQUEST_RE = re.compile(
     r"(?is)^\s*"
@@ -110,6 +136,28 @@ def _looks_like_followup(text: str) -> bool:
     return len(words) <= 24 and bool(_FOLLOWUP_RE.search(text))
 
 
+def _stem(word: str) -> str:
+    for suffix in ("ing", "ed", "es", "s"):
+        if len(word) > len(suffix) + 3 and word.endswith(suffix):
+            word = word[: -len(suffix)]
+            break
+    return word[:-1] if len(word) > 4 and word.endswith("e") else word
+
+
+def _content_words(text: str) -> set[str]:
+    words = re.findall(r"[a-z0-9]+", text.lower().replace("'s", ""))
+    return {_stem(word) for word in words if len(word) >= 3 and word not in _STOPWORDS}
+
+
+def _is_underspecified(text: str) -> bool:
+    return len(_content_words(text)) <= 1
+
+
+def _needs_conversation_context(text: str) -> bool:
+    # Points back at something and cannot be searched on its own.
+    return bool(_REFERENCE_RE.search(text)) and _is_underspecified(text)
+
+
 def _looks_like_mutation_request(text: str) -> bool:
     return bool(_MUTATION_REQUEST_RE.search(text))
 
@@ -156,7 +204,7 @@ def _recent_context(
 
 def _build_recall_cue(user_message: str, conversation_history: Any) -> str:
     current = user_message.strip()[:MAX_QUERY_CHARS]
-    if not current or not _looks_like_followup(current):
+    if not current or not _is_underspecified(current):
         return current
 
     recent = _recent_context(
@@ -434,6 +482,44 @@ def _status_context(status: str, detail: str = "") -> str:
     )
 
 
+def _supported_sources(
+    sources: Iterable[Dict[str, Any]],
+    eligible_scores: Dict[str, float],
+    cue: str,
+) -> list[Dict[str, Any]]:
+    scored = [
+        (eligible_scores[str(source.get("record_id") or "")], source)
+        for source in sources
+        if isinstance(source, dict)
+        and str(source.get("record_id") or "") in eligible_scores
+    ]
+    if not scored:
+        return []
+    best = max(score for score, _ in scored)
+    cue_words = _content_words(cue)
+    kept = []
+    for score, source in scored:
+        if score < best - SOURCE_SCORE_MARGIN:
+            continue
+        if score < STRONG_RECALL_SCORE and not (
+            cue_words & _content_words(str(source.get("content") or ""))
+        ):
+            continue
+        kept.append(source)
+    return kept
+
+
+def _clarify_context() -> str:
+    return (
+        '<orion_vault_context status="needs_context">\n'
+        "The user's message refers to something that this conversation does not "
+        "establish, so no vault lookup was made. If they are asking about their "
+        "notes or an earlier decision, ask which topic they mean instead of "
+        "guessing. Otherwise answer normally and do not mention this status.\n"
+        "</orion_vault_context>"
+    )
+
+
 def _evidence_context(
     sources: Iterable[Dict[str, Any]],
     eligible_scores: Dict[str, float],
@@ -524,6 +610,9 @@ def _pre_llm_call_handler(ctx: Any):
         cue = _build_recall_cue(text, conversation_history)
         if not cue:
             return None
+        if cue == text[:MAX_QUERY_CHARS] and _needs_conversation_context(text):
+            # Nothing earlier to resolve the reference against: never guess a topic.
+            return {"context": _clarify_context()} if _needs_vault_status(text) else None
 
         status_needed = _needs_vault_status(text)
         precheck = _relevance_precheck(ctx, cue)
@@ -559,9 +648,10 @@ def _pre_llm_call_handler(ctx: Any):
                 )
             }
 
+        eligible_scores = precheck.get("eligible_scores") or {}
         context = _evidence_context(
-            retrieval.get("sources") or [],
-            precheck.get("eligible_scores") or {},
+            _supported_sources(retrieval.get("sources") or [], eligible_scores, cue),
+            eligible_scores,
         )
         if not context:
             if not status_needed:
