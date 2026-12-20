@@ -237,6 +237,11 @@ body {
 
 .workspace-pane[hidden] { display: none !important; }
 
+/* Single-column shell: secondary panes span both rows over the hero.
+   Without an explicit column, auto-placement opens an implicit second
+   column and shifts the pane under the right rail. */
+.workspace-shell > * { grid-column: 1; }
+
 .hero-scene {
   position: relative;
   grid-row: 1;
