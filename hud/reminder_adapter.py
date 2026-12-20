@@ -19,6 +19,7 @@ from typing import Any, Callable, Mapping
 from reminder_projection import (
     ORION_REMINDER_PREFIX,
     ReminderProjectionError,
+    TERMINAL_REMINDER_STATES,
     is_orion_reminder,
     project_execution_history,
     project_reminder,
@@ -479,6 +480,14 @@ class ReminderAdapter:
 
         raise ReminderNotFound("reminder not found")
 
+    @staticmethod
+    def _require_mutable(job: Mapping[str, Any], action: str) -> None:
+        state = str(job.get("state") or "").strip().lower()
+        if state in TERMINAL_REMINDER_STATES:
+            raise ReminderInputError(
+                f"This reminder has finished; {action} is not available"
+            )
+
     def list_reminders(self) -> dict[str, Any]:
         payload = self._native_list()
         ids = [
@@ -615,6 +624,7 @@ class ReminderAdapter:
 
     def pause_reminder(self, reminder_id: str) -> dict[str, Any]:
         job = self._owned_native_job(reminder_id)
+        self._require_mutable(job, "pause")
         native_id = str(job["job_id"])
         payload = self._call(
             "pause",
@@ -632,6 +642,7 @@ class ReminderAdapter:
 
     def resume_reminder(self, reminder_id: str) -> dict[str, Any]:
         job = self._owned_native_job(reminder_id)
+        self._require_mutable(job, "resume")
         native_id = str(job["job_id"])
         payload = self._call("resume", job_id=native_id)
         updated = payload.get("job")
@@ -645,6 +656,7 @@ class ReminderAdapter:
 
     def cancel_reminder(self, reminder_id: str) -> dict[str, Any]:
         job = self._owned_native_job(reminder_id)
+        self._require_mutable(job, "cancel")
         native_id = str(job["job_id"])
         payload = self._call("remove", job_id=native_id)
 

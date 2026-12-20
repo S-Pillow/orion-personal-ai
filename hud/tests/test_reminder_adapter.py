@@ -390,6 +390,35 @@ class ReminderAdapterTests(unittest.TestCase):
         self.assertNotIn("run_now", actions)
         self.assertNotIn("trigger", actions)
 
+    def test_completed_reminder_rejects_every_mutation_before_hermes(self):
+        created = self.create()
+        job = self.cron.jobs[created["id"]]
+        # Hermes 1.0.4 _complete_job_record retires a fired one-shot in place.
+        job.update(enabled=False, state="completed", next_run_at=None)
+
+        listed = self.adapter.get_reminder(created["id"])
+        self.assertEqual(listed["state"], "completed")
+        self.assertFalse(listed["mutable"])
+
+        before = len(self.cron.calls)
+        for operation in (
+            self.adapter.pause_reminder,
+            self.adapter.resume_reminder,
+            self.adapter.cancel_reminder,
+        ):
+            with self.assertRaises(ReminderInputError):
+                operation(created["id"])
+
+        sent = [action for action, _ in self.cron.calls[before:]]
+        self.assertEqual(set(sent), {"list"})
+        self.assertIn(created["id"], self.cron.jobs)
+
+    def test_paused_reminder_remains_mutable(self):
+        created = self.create()
+        paused = self.adapter.pause_reminder(created["id"])
+        self.assertTrue(paused["mutable"])
+        self.assertTrue(self.adapter.get_reminder(created["id"])["mutable"])
+
     def test_foreign_job_cannot_be_mutated(self):
         with self.assertRaises(ReminderNotFound):
             self.adapter.pause_reminder("foreign")

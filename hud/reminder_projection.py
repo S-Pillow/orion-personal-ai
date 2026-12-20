@@ -69,6 +69,9 @@ def project_execution(
     }
 
 
+TERMINAL_REMINDER_STATES = frozenset({"completed"})
+
+
 def _attention(
     *,
     state: str,
@@ -133,6 +136,10 @@ def project_reminder(
         "next_scheduled_time": job.get("next_run_at"),
         "state": state,
         "enabled": enabled,
+        # Hermes 1.0.4 keeps a finished one-shot as enabled=false,
+        # state=completed and rejects pause/resume on it; offering controls
+        # would present a paused-looking reminder that cannot be resumed.
+        "mutable": state not in TERMINAL_REMINDER_STATES,
         "last_run_at": job.get("last_run_at"),
         "missed_count": latest.get("missed_count") if latest else None,
         "last_run_outcome": (

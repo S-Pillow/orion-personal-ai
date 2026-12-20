@@ -147,6 +147,17 @@ class ReminderProjectionTests(unittest.TestCase):
                 "name": "foreign",
             })
 
+    def test_completed_one_shot_is_not_mutable(self):
+        completed = project_reminder(
+            self.native_job(enabled=False, state="completed", next_run_at=None)
+        )
+        self.assertEqual(completed["state"], "completed")
+        self.assertFalse(completed["mutable"])
+
+        for state, enabled in (("scheduled", True), ("paused", False), ("error", False)):
+            projected = project_reminder(self.native_job(enabled=enabled, state=state))
+            self.assertTrue(projected["mutable"], state)
+
     def test_enabled_must_be_native_boolean(self):
         with self.assertRaises(ReminderProjectionError):
             project_reminder(self.native_job(enabled="false"))
