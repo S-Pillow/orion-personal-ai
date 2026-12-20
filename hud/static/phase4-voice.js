@@ -174,7 +174,12 @@ if (composer && messageInput && sendButton && stopButton && sessionSelect && tra
       body: JSON.stringify({ data_url: dataUrl, mime_type: blob.type || "audio/webm" }),
       signal: pendingSTT.signal,
     });
-    if (epoch !== captureEpoch || sessionSelect.value !== session) return;
+    if (epoch !== captureEpoch) return;
+    if (sessionSelect.value !== session) {
+      // The session vanished without a change event (e.g. deleted elsewhere).
+      setStatus("PUSH TO TALK", "SESSION CHANGED · TRANSCRIPT DISCARDED");
+      return;
+    }
     submitTranscript(payload.transcript || "");
   }
 
