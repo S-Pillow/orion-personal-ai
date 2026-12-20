@@ -122,6 +122,9 @@ if (composer && messageInput && sendButton && stopButton && sessionSelect && tra
   }
 
   function interruptSpeechAndRun() {
+    if (activeSpeechController || (activeAudio && !activeAudio.ended) || !stopButton.disabled) {
+      composer.dataset.interruptedSession = sessionSelect.value;
+    }
     stopSpeechPlayback();
     if (!stopButton.disabled) stopButton.click();
   }
@@ -382,6 +385,9 @@ if (composer && messageInput && sendButton && stopButton && sessionSelect && tra
     speakButton.textContent = `SPEAK REPLIES: ${speakReplies ? "ON" : "OFF"}`;
     if (!speakReplies) {
       voiceTurn = null;
+      if (activeSpeechController || (activeAudio && !activeAudio.ended)) {
+        composer.dataset.interruptedSession = sessionSelect.value;
+      }
       stopSpeechPlayback();
     }
   });
@@ -397,6 +403,7 @@ if (composer && messageInput && sendButton && stopButton && sessionSelect && tra
   }
 
   function leaveSession() {
+    delete composer.dataset.interruptedSession;
     cancelCapture();
     voiceTurn = null;
     stopSpeechPlayback();

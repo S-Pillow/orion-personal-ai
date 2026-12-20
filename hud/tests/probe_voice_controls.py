@@ -108,7 +108,9 @@ def exercise(browser):
     expect(button).to_have_attribute("aria-pressed", "true")
     assert page.evaluate("player.paused && !player.ended && !player.getAttribute('src')")
     assert spoken == ["Reply."] and page.evaluate("submitted.length") == 2
+    assert page.evaluate("composer.dataset.interruptedSession") == "two"
     page.select_option("#sessionSelect", "one")
+    assert page.evaluate("composer.dataset.interruptedSession") is None
     expect(button).to_have_attribute("aria-pressed", "false")
     context.close()
     print("PTT fixture passed: stale responses, draft, session change, OFF, playback and interruption")

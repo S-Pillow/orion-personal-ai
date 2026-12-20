@@ -21,7 +21,17 @@ The production HUD launcher was not replaced. The validation process ran a tempo
 | Interruption | The first check waited for a pause event that never arrived. A focused December 19 run measured nonzero playback before the end. PTT paused the player, cleared its source and entered listening. Typing cancelled that capture. The persisted test session contained one user and one assistant turn and zero tools. |
 | Failure boundaries | Thirteen wrapper tests passed. The isolated browser fixture passed draft protection, stale transcription after a session change, OFF, playback and interruption. |
 
-The handler works with the existing typed composer. Real microphone quality, human audibility, preservation of interruption awareness on the next model turn and normal launcher integration remain open under [#19](https://github.com/S-Pillow/orion-personal-ai/issues/19). Some model replies echoed earlier synthetic words despite accurate transcription. The test guard blocked unexpected text. A transport pass cannot establish answer accuracy. Synthetic sessions and normal capture may remain. No memory was deleted or reindexed.
+The handler works with the existing typed composer. Some model replies echoed earlier synthetic words despite accurate transcription. The test guard blocked unexpected text. A transport pass cannot establish answer accuracy. Synthetic sessions and normal capture may remain. No memory was deleted or reindexed.
+
+## Installed launcher and deferred listening check
+
+The installer includes the voice wrapper and its typed dependencies. Start Orion validates the exact P4 server product, title and module. The initial check rejected a comma added by Windows HTTP header parsing. The backed-up helper and app restored the typed HUD successfully. With the corrected separator handling the installed launcher started one P4 process and reused it on a second start. The shared gateway identity stayed unchanged. The local operator suite passed 35 tests and the HUD suite passed 219.
+
+At 1366 × 768, Chromium confirmed authenticated voice readiness, both controls reachable and inactive, and typed chat available. Interruption during playback or generation adds a visible note to the next same-session input. Intercepted chat confirmed the note appeared once. Session changes discard it. This is transient page state. Live model response to the note remains unverified.
+
+After Phase 6, use Start Orion or refresh the existing tab. Create a fresh session, click **Push to Talk**, say a short phrase and click again. Check the transcript with speech off. Enable **Speak Replies** only for non-sensitive text because Edge can receive it. Ask for a longer response, check clarity and delay, interrupt with **Push to Talk**, then finish a follow-up and verify the note, conversational response and typed fallback. Turn speech off. Keep [#19](https://github.com/S-Pillow/orion-personal-ai/issues/19) open until the physical test. Wake-word listening remains disabled.
+
+The private `launcher-p4-20261219-r2` directory under the existing pre104 backup root contains both file manifests, the prior helper and app, and historical session metadata. To revert this HUD change, verify both manifests and idle ownership, stop only the matching HUD with the helper, restore the prior helper and app and use Start Orion to generate fresh state. Leave the inert new files unreferenced. Never restore a saved PID.
 
 ## Recheck and recovery
 

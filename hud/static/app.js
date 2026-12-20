@@ -1650,6 +1650,7 @@ function handleStreamEvent(eventName, data, assistant) {
 }
 
 async function streamTurn(input) {
+  const submittedSession = state.sessionId;
   const response = await fetch(`/api/orion/sessions/${encodeURIComponent(state.sessionId)}/chat/stream`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -1668,6 +1669,9 @@ async function streamTurn(input) {
     throw new Error(message);
   }
 
+  if (ui.composer.dataset.interruptedSession === submittedSession) {
+    delete ui.composer.dataset.interruptedSession;
+  }
   const assistant = { body: null };
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -1701,13 +1705,17 @@ async function sendMessage(event) {
     state.activeRunId ||
     state.reconnectInterlockRunId
   ) return;
-  const input = ui.messageInput.value.trim();
+  let input = ui.messageInput.value.trim();
   if (!input) return;
   if (!state.sessionId) {
     setCore("WAITING", "Create or select a Hermes session first");
     return;
   }
 
+  // Keep this visible in both the transcript and the ordinary Hermes user turn.
+  if (ui.composer.dataset.interruptedSession === state.sessionId) {
+    input = "[Orion HUD: Reply interrupted. The end may not have been heard.]\n" + input;
+  }
   state.streaming = true;
   // Invalidate pre-turn reads even if they arrive after this turn has ended.
   state.historyRequestId += 1;

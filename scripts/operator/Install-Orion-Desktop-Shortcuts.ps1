@@ -12,6 +12,7 @@ $sourceHudHelper = Join-Path $PSScriptRoot "Hud-Operator.ps1"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $sourceHudRoot = Join-Path $repoRoot "hud"
 $sourceHudBridge = Join-Path $sourceHudRoot "orion_hud_bridge.py"
+$sourceVoiceBridge = Join-Path $sourceHudRoot "orion_phase4_voice_bridge.py"
 $sourceHudProjection = Join-Path $sourceHudRoot "action_projection.py"
 $sourceHudStatic = Join-Path $sourceHudRoot "static"
 
@@ -20,6 +21,9 @@ foreach ($requiredPath in @(
     $sourceStop,
     $sourceHudHelper,
     $sourceHudBridge,
+    $sourceVoiceBridge,
+    (Join-Path $sourceHudStatic "phase4-voice.js"),
+    (Join-Path $sourceHudStatic "phase4-voice.css"),
     $sourceHudProjection,
     (Join-Path $sourceHudStatic "index.html")
 )) {
@@ -45,6 +49,7 @@ Copy-Item -LiteralPath $sourceStart -Destination $startDest -Force
 Copy-Item -LiteralPath $sourceStop -Destination $stopDest -Force
 Copy-Item -LiteralPath $sourceHudHelper -Destination $hudHelperDest -Force
 Copy-Item -LiteralPath $sourceHudBridge -Destination $hudBridgeDest -Force
+Copy-Item -LiteralPath $sourceVoiceBridge -Destination $hudInstallRoot -Force
 Copy-Item -LiteralPath $sourceHudProjection -Destination $hudProjectionDest -Force
 Copy-Item -Path (Join-Path $sourceHudStatic "*") -Destination $hudStaticDest -Recurse -Force
 

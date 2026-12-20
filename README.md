@@ -173,7 +173,7 @@ Latest merged Phase 3 composition commit:
 
 ### Phase 4 — live speech transport verified, physical acceptance open
 
-The [December 19 voice checkpoint](docs/phase4/companion-voice-104-2026-12-19.md) records the installed Hermes PM extras, browser exercise and rollback. The normal operator launcher still serves the typed HUD.
+The [December 19 voice checkpoint](docs/phase4/companion-voice-104-2026-12-19.md) records the installed Hermes PM extras, browser exercise and rollback. Start Orion now serves the push-to-talk HUD with typed fallback and spoken replies off by default.
 
 Accepted / merged:
 
@@ -188,7 +188,7 @@ Deferred / not yet merge-ready:
 - live PTT already proved microphone -> Hermes STT -> same persisted conversation session -> visible reply;
 - active-run interruption by PTT was observed;
 - synthetic Chromium PTT verified transcription, an OFF turn without a speech request, playback through the end, and a separate mid-playback interruption on the live COMPANION route;
-- issue #19 remains open for a human audibility check, next-turn awareness after interruption and normal launcher integration. Edge may receive reply text when spoken replies are explicitly enabled.
+- issue #19 remains open for a real microphone, audibility and interrupted-conversation check. Edge may receive reply text when spoken replies are explicitly enabled.
 
 Wake status:
 
