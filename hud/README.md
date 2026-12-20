@@ -1,18 +1,17 @@
-# Orion HUD — Phase 2A Typed-Control Proof
+# Orion HUD
 
 The accepted Core identity is the [Astra glass-orb baseline](../docs/design/astra-core-baseline.md).
 Read that contract before changing Core artwork or eye rendering.
 
-This directory contains the first Orion HUD implementation proof.
-
-It is deliberately smaller than the planned Phase 2B/2C product UI. Its job is to prove the security and interaction boundary before the cinematic Orion Core, adaptive workspaces, iai Brain, and voice are layered on top.
+This directory contains the loopback interface for the COMPANION profile.
 
 ## What this build does
 
 - serves a local HUD at `http://127.0.0.1:8765`
 - observes Hermes liveness without starting it
 - keeps `API_SERVER_KEY` out of browser JavaScript
-- lists Hermes sessions, skills, jobs, and advertised capabilities
+- lists Hermes sessions, skills, a job count, and advertised capabilities
+- shows Orion reminder state and history, with scoped creation, pause, resume and cancellation
 - creates a named persisted Hermes session
 - loads persisted Hermes message history
 - streams a typed turn from `/api/sessions/{id}/chat/stream`
@@ -31,7 +30,7 @@ The bridge contains no process-management or shell-execution facility. It cannot
 - create/modify Scheduled Tasks
 - install or update dependencies
 - kill processes
-- mutate jobs
+- run jobs on demand or edit arbitrary Hermes jobs
 - delete/fork/model-switch Hermes sessions
 - steer arbitrary runs
 - expose an arbitrary upstream proxy path
@@ -46,6 +45,18 @@ It is a foreground client process only.
 - COMPANION profile `API_SERVER_KEY` available from `%LOCALAPPDATA%\hermes\profiles\companion\.env`, or explicitly supplied in process environment as `ORION_HERMES_API_KEY`
 
 The bridge does not modify the Hermes `.env` file.
+
+## Phase 6 reminder qualification
+
+This port of [#59](https://github.com/S-Pillow/orion-personal-ai/pull/59) uses the authenticated COMPANION jobs API. Hermes owns scheduling, writes, recovery and delivery. The bridge verifies the installed release stamp, checkout and qualified 1.0.4 source hashes at startup. Source drift disables the reminder adapter. The jobs discovery route returns a count only.
+
+Only jobs marked `ORION_REMINDER_V1 :: ` appear in the workspace. The form treats `30m` and `in 30m` as a single reminder and requires `every 30m` for recurrence. Supported units are minutes, hours and days. Creation requires an approved Discord channel supplied privately as `ORION_REMINDER_DISCORD_CHANNEL` in the bridge process. The ID is checked for format only. Confirm the intended audience before configuring it. No channel is assigned by the installer. Never use a one-time test destination as a permanent default without owner approval.
+
+History uses read-only queries against the profile execution ledger because the jobs endpoint lacks full history. It orders runs by instant and exposes bounded fields. A retired missed one-shot requires Hermes' diagnostic to establish ownership. The actual run ID takes precedence when available. A diagnostic alone cannot prove a delivery. If both the job and identifying diagnostic disappear, the bridge cannot safely attribute an orphan ledger row. Execution success and delivery success are separate. An interrupted send can remain unknown. The recovery evidence in [#95](https://github.com/S-Pillow/orion-personal-ai/pull/95) supports duplicate suppression, with no exactly-once guarantee. An uncertain mutation triggers a fresh read. Verify the result before retrying.
+
+The live read-only check matched COMPANION's job IDs and excluded unrelated jobs. A network-denied disposable profile exercised installed handlers for creation, pause, resume, cancellation, recurring versus single schedules, delivery failure and missed retirement. Chromium exercised a stale read during uncertain creation, explicit refresh, reload, read-only history and unavailable state. No live mutation or Discord delivery was part of this HUD qualification.
+
+Run the native probe with `python -I -B hud/tests/probe_reminder_104.py <Hermes-PM-python.exe>`. For the isolated browser check, use a Python environment with Playwright and run `python hud/tests/capture_reconnect_hydration.py --reminders <chromium.exe>`. Both checks use synthetic inputs. Install only the integrated build containing the voice launcher changes if preserving Phase 4 on the workstation.
 
 ## Run unit tests
 

@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import json
+import sys
+import threading
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
-from probe_reconnect_hydration import ReconnectFixture
+from probe_reconnect_hydration import ReconnectFixture, bridge
 
 
 OUT = Path("p5-03c-artifacts")
@@ -64,6 +66,176 @@ def new_page(browser, fixture, **storage):
     page.goto(fixture.origin, wait_until="networkidle")
     wait_ready(page)
     return page
+
+
+class ReminderRaceAdapter:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._block_next_list = False
+        self._fail_following_list = False
+        self.stale_read_started = threading.Event()
+        self.release_stale_read = threading.Event()
+        self.stale_read_finished = threading.Event()
+        self.reconciliation_failed = threading.Event()
+        self.reminders = []
+
+    def arm_stale_read(self):
+        with self._lock:
+            self._block_next_list = True
+            self._fail_following_list = True
+        self.stale_read_started.clear()
+        self.release_stale_read.clear()
+        self.stale_read_finished.clear()
+        self.reconciliation_failed.clear()
+
+    @staticmethod
+    def _payload(reminders):
+        return {
+            "authority": "hermes",
+            "scheduler_active": True,
+            "count": len(reminders),
+            "create_available": True,
+            "reminders": [dict(item) for item in reminders],
+        }
+
+    def list_reminders(self):
+        with self._lock:
+            if self._block_next_list:
+                self._block_next_list = False
+                role = "stale"
+                snapshot = [dict(item) for item in self.reminders]
+            elif self._fail_following_list:
+                self._fail_following_list = False
+                role = "reconciliation_failure"
+                snapshot = []
+            else:
+                role = "normal"
+                snapshot = [dict(item) for item in self.reminders]
+
+        if role == "stale":
+            self.stale_read_started.set()
+            try:
+                if not self.release_stale_read.wait(timeout=10):
+                    raise RuntimeError("fixture stale read was not released")
+                return self._payload(snapshot)
+            finally:
+                self.stale_read_finished.set()
+
+        if role == "reconciliation_failure":
+            self.reconciliation_failed.set()
+            raise bridge.ReminderAdapterUnavailable(
+                "fixture reconciliation unavailable"
+            )
+
+        return self._payload(snapshot)
+
+    def create_reminder(self, body):
+        reminder = {
+            "id": "race_1",
+            "title": str(body["title"]),
+            "summary": str(body["title"]),
+            "schedule": str(body["schedule"]),
+            "next_scheduled_time": None,
+            "state": "scheduled",
+            "enabled": True,
+            "last_run_at": None,
+            "last_run_outcome": None,
+            "delivery_outcome": None,
+            "error_class": None,
+            "attention": "none",
+        }
+        with self._lock:
+            self.reminders = [reminder]
+        raise bridge.ReminderContractError(
+            "fixture post-mutation outcome uncertainty"
+        )
+
+
+def check_reminder_reconnect(browser, fixture, results):
+    # P6-05: a stale GET that began before an uncertain mutation cannot
+    # clear the retry block after the designated reconciliation fails.
+    reminder_adapter = ReminderRaceAdapter()
+    fixture.orion.state.reminder_adapter = reminder_adapter
+    fixture.set_scenario("ordinary")
+    page = browser.new_page(viewport={"width": 1366, "height": 768})
+    page.goto(fixture.origin)
+    tab = page.locator('[data-workspace-target="reminders"]')
+    tab.click()
+    expect(page.locator('[data-workspace-pane="reminders"]')).to_be_visible()
+    expect(page.locator("#reminderCount")).to_have_text("0")
+    expect(page.locator("#reminderCreateButton")).to_be_enabled()
+    status = page.locator("#reminderWorkspaceStatus")
+    create = page.locator("#reminderCreateButton")
+
+    reminder_adapter.arm_stale_read()
+    page.locator("#reminderRefreshButton").click()
+    assert reminder_adapter.stale_read_started.wait(timeout=5)
+
+    page.locator("#reminderTitleInput").fill("Race proof")
+    page.locator("#reminderMessageInput").fill("Do not duplicate this reminder")
+    page.locator("#reminderScheduleInput").fill("30m")
+    page.locator("#reminderCreateButton").click()
+
+    assert reminder_adapter.reconciliation_failed.wait(timeout=5)
+    expect(status).to_contain_text("not confirmed")
+    assert page.locator("#reminderCreateButton").is_disabled()
+    assert page.locator("#reminderCount").text_content() == "—"
+
+    reminder_adapter.release_stale_read.set()
+    assert reminder_adapter.stale_read_finished.wait(timeout=5)
+
+    page.evaluate(
+        "() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))"
+    )
+    assert page.locator("#reminderCreateButton").is_disabled()
+    assert page.locator("#reminderCount").text_content() == "—"
+    assert "not confirmed" in page.locator(
+        "#reminderWorkspaceStatus"
+    ).text_content()
+
+    with page.expect_response(
+        lambda response: (
+            response.request.method == "GET"
+            and response.url.endswith("/api/orion/reminders")
+            and response.status == 200
+        )
+    ):
+        page.locator("#reminderRefreshButton").click()
+
+    expect(page.locator("#reminderCount")).to_have_text("1")
+    expect(create).to_be_enabled()
+    expect(page.locator(".reminder-entry")).to_have_count(1)
+    page.reload()
+    tab.click()
+    expect(page.locator(".reminder-entry")).to_have_count(1)
+    expect(page.locator(".reminder-entry")).to_contain_text("Race proof")
+    results["p6_05_uncertain_stale_read"] = {
+        "count": page.locator("#reminderCount").text_content(),
+        "create_disabled": page.locator("#reminderCreateButton").is_disabled(),
+        "status": page.locator("#reminderWorkspaceStatus").text_content(),
+    }
+    reminder_adapter.reminders = [
+        dict(reminder_adapter.reminders[0], state="missed", attention="missed",
+             missed_count=1, enabled=False, mutable=False, last_run_outcome="missed"),
+    ]
+    reminder_adapter.reminder_runs = lambda reminder_id: {"runs": [{
+        "id": "evidence_1", "job_id": reminder_id, "status": "missed", "missed_count": 1,
+        "scheduled_at": "2026-12-19T15:00:00+00:00", "delivery_outcome": None,
+    }]}
+    page.reload()
+    tab.click()
+    expect(page.locator(".reminder-attention")).to_have_text("MISSED ×1")
+    expect(page.locator("[data-reminder-action]")).to_have_count(1)
+    page.locator('[data-reminder-action="history"]').click()
+    expect(page.locator(".reminder-run")).to_contain_text("Run evidence_1")
+    expect(page.locator(".reminder-run")).to_contain_text("delivery not observed")
+    fixture.orion.state.reminder_adapter = None
+    page.locator("#reminderRefreshButton").click()
+    expect(page.locator("#reminderCount")).to_have_text("—")
+    expect(create).to_be_disabled()
+    expect(page.locator(".reminder-entry")).to_have_count(0)
+    results["p6_05_history"] = "missed, read-only, unavailable cleared"
+    page.close()
 
 
 def run_matrix() -> dict:
@@ -307,6 +479,8 @@ def run_matrix() -> dict:
             results["rc10_poison"] = poisoned
             page.close()
 
+            check_reminder_reconnect(browser, fixture, results)
+
             browser.close()
     finally:
         fixture.close()
@@ -319,5 +493,16 @@ def run_matrix() -> dict:
 
 
 if __name__ == "__main__":
-    result = run_matrix()
+    if len(sys.argv) == 3 and sys.argv[1] == "--reminders":
+        result = {}
+        fixture = ReconnectFixture()
+        try:
+            with sync_playwright() as pw, pw.chromium.launch(
+                executable_path=sys.argv[2], chromium_sandbox=True
+            ) as browser:
+                check_reminder_reconnect(browser, fixture, result)
+        finally:
+            fixture.close()
+    else:
+        result = run_matrix()
     print(json.dumps(result, indent=2, sort_keys=True))
