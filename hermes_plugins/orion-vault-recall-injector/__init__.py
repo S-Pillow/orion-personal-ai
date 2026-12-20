@@ -77,6 +77,7 @@ such than that the their them then there these they this those to too up us
 very was we were what when where which while who whom why will with would you
 your yours again earlier above previous remind decide decided decision note
 notes vault write wrote written tell told know want wanted thing things back
+even ever
 """.split())
 
 _MUTATION_REQUEST_RE = re.compile(
@@ -141,38 +142,32 @@ def _looks_like_followup(text: str) -> bool:
 MIN_BASE_CHARS = 4
 
 
-def _word_forms(word: str) -> set[str]:
-    """The word plus regular-inflection bases of at least MIN_BASE_CHARS letters.
-
-    Two words share a form only when they are identical or one is a regular
-    -s/-es/-ies/-ed/-ing inflection of the other. Nothing is collapsed to an
-    artificial stem, so unrelated short words (new/news, car/care) never meet.
-    """
-    forms = {word}
-    candidates = []
-    if word.endswith(("ies", "ied")):
-        candidates.append(word[:-3] + "y")
-    if word.endswith("es"):
-        candidates.append(word[:-2])
-    if word.endswith("s") and not word.endswith("ss"):
-        candidates.append(word[:-1])
-    if word.endswith("ed"):
-        candidates += [word[:-2], word[:-1]]
-    if word.endswith("ing"):
-        candidates += [word[:-3], word[:-3] + "e"]
-    for base in list(candidates):
-        if len(base) > 2 and base[-1] == base[-2] and word.endswith(("ed", "ing")):
-            candidates.append(base[:-1])
-    forms.update(base for base in candidates if len(base) >= MIN_BASE_CHARS)
+def _inflections(base: str) -> set[str]:
+    """Regular inflections generated forward from a real word of MIN_BASE_CHARS+ letters."""
+    if len(base) < MIN_BASE_CHARS:
+        return set()
+    forms = {base + "s", base + "es", base + "ed", base + "ing"}
+    if base.endswith("e"):
+        forms |= {base + "d", base[:-1] + "ing"}
+    if base.endswith("y"):
+        forms |= {base[:-1] + "ies", base[:-1] + "ied"}
+    if base[-1] not in "aeiouwxy" and base[-2] in "aeiou":
+        forms |= {base + base[-1] + "ed", base + base[-1] + "ing"}
     return forms
 
 
-def _forms(words: Iterable[str]) -> set[str]:
-    return {form for word in words for form in _word_forms(word)}
+def _words_match(left: set[str], right: set[str]) -> bool:
+    """True when the two texts share a real word or one holds a regular inflection
+    of a real word in the other. No guessed stem is ever compared."""
+    if left & right:
+        return True
+    return any(_inflections(word) & right for word in left) or any(
+        _inflections(word) & left for word in right
+    )
 
 
 def _shares_word(a: str, b: str) -> bool:
-    return bool(_forms(_content_words(a)) & _forms(_content_words(b)))
+    return _words_match(_content_words(a), _content_words(b))
 
 
 def _content_words(text: str) -> set[str]:
@@ -531,13 +526,13 @@ def _supported_sources(
     if not scored:
         return []
     best = max(score for score, _ in scored)
-    cue_forms = _forms(_content_words(support_text))
+    cue_words = _content_words(support_text)
     kept = []
     for score, source in scored:
         if score < best - SOURCE_SCORE_MARGIN:
             continue
-        if score < STRONG_RECALL_SCORE and not (
-            cue_forms & _forms(_content_words(str(source.get("content") or "")))
+        if score < STRONG_RECALL_SCORE and not _words_match(
+            cue_words, _content_words(str(source.get("content") or ""))
         ):
             continue
         kept.append(source)
