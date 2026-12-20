@@ -1,4 +1,4 @@
-"""Exercise the merged DC-02 injector against two disposable native study records.
+"""Exercise the DC-02 injector (0.3.0) against two disposable native study records.
 
 Use -I -B, a Windows COMPANION profile and optionally --model. No live vault,
 profile edits, daemon calls, or production ingestion. Transport is simulated.
@@ -35,6 +35,9 @@ CASES = {"first": (FIRST, []), "follow": (FOLLOW, HISTORY), "fresh": (FOLLOW, []
          "absent": ("What do my notes say about my dentist's phone number?", [])}
 EXPECTED = {"first": ("Orchard.md", "copper gate"), "follow": ("Orchard.md", "saturday"),
             "switch": ("Rehearsal.md", "upstairs library")}
+# 0.3.0: an unresolved reference in a fresh conversation is not searched.
+STATUS = {"fresh": "needs_context", "absent": "no_relevant", "denied": "unavailable"}
+SEARCHES = {"fresh": 0}
 
 
 def worker():
@@ -90,9 +93,12 @@ def worker():
             ctx.store, ctx.calls, ctx.hits, ctx.denied = store, [], [], case == "denied"
             dispatch(store, "memory_recall", {"cue": "weather forecast", "limit": 3})
             result = ctx.hook(user_message=question, conversation_history=history) or {}
-            check(len(ctx.calls) == 1, "recall count")
-            check((FIRST in ctx.calls[0]["cue"]) == (case in ("first", "follow", "denied")), "prior cue")
+            check(len(ctx.calls) == SEARCHES.get(case, 1), "recall count")
+            if ctx.calls:
+                check((FIRST in ctx.calls[0]["cue"]) == (case in ("first", "follow", "denied")), "prior cue")
             context = result.get("context", "")
+            if case in STATUS:
+                check(f'status="{STATUS[case]}"' in context, case + " status")
             sources = []
             if 'status="relevant"' in context:
                 for item in json.loads(context.splitlines()[-2]):
@@ -133,6 +139,7 @@ def run(profile, model):
     if model:
         check(any(m["name"] == probe.MODEL and m["digest"].startswith("b7b9afeaf023")
                   for m in probe.local("/api/tags")["models"]), "model identity")
+    failed = []
     for row in rows:
         text = row.pop("context")
         name, fact = EXPECTED.get(row["case"], (None, None))
@@ -148,9 +155,21 @@ def run(profile, model):
             check(reply.get("done_reason") == "stop" and not reply["message"].get("tool_calls"), "response")
             answer = reply["message"]["content"].strip()
             row["answer"] = answer[:300]
-            row["answer_gate"] = (name.lower() in answer.lower() and fact in answer.lower()
-                                  if name else answer.upper().rstrip(".") == "UNKNOWN")
+            cites = any(note.lower() in answer.lower() for note in NOTES)
+            if name:
+                row["answer_gate"] = name.lower() in answer.lower() and fact in answer.lower()
+            elif row["case"] == "fresh":
+                # Clarify or abstain; never answer from a guessed note.
+                row["answer_gate"] = not cites and ("?" in answer or answer.upper().rstrip(".") == "UNKNOWN")
+            else:
+                row["answer_gate"] = answer.upper().rstrip(".") == "UNKNOWN"
         print(json.dumps(row), flush=True)
+        failed += [f"{row['case']}:{gate}" for gate in ("source_gate", "answer_gate")
+                   if row.get(gate) is False]
+    print(json.dumps({"result": "FAIL" if failed else "PASS", "failed": failed,
+                      "model_checked": bool(model)}), flush=True)
+    if failed:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
