@@ -8,8 +8,8 @@ HF_HOME and TIKTOKEN_CACHE_DIR, and -I:
 Each fixture note is studied into a temporary store under the vault-study
 session; nothing outside the temporary directory is read or written. A case
 passes when the injector supplies exactly the expected note, nothing for
-unsupported or unresolved questions, and at most the one on-topic note for
-near misses (case names starting "n_").
+unsupported or unresolved questions, and nothing or only the named on-topic
+note for near misses (case names starting "n_").
 """
 import argparse
 import json
@@ -25,9 +25,10 @@ INJECTOR = ROOT / "hermes_plugins/orion-vault-recall-injector/__init__.py"
 FIXTURES = Path(__file__).with_name("vault_relevance_fixtures.json")
 
 
-def verdict(case, expect, sources):
+def verdict(case, expect, sources, topic=None):
     if case.startswith("n_"):
-        return "ok" if len(sources) <= 1 else "noise"
+        # Topic present, fact absent: nothing, or only the on-topic note.
+        return "ok" if sources in ([], [topic]) else ("noise" if topic in sources else "wrong")
     if expect:
         return "ok" if sources == [expect] else ("noise" if sources[:1] == [expect] else "miss")
     return "ok" if not sources else "wrong"
@@ -88,7 +89,7 @@ def measure(fixture, injector):
             sources = ([item["source_relative_path"] for item in json.loads(text.splitlines()[-2])]
                        if 'status="relevant"' in text else [])
             status = text.split('status="', 1)[1].split('"', 1)[0] if 'status="' in text else "none"
-            rows.append({"case": case, "verdict": verdict(case, spec["expect"], sources),
+            rows.append({"case": case, "verdict": verdict(case, spec["expect"], sources, spec.get("topic")),
                          "status": status, "sources": sources, "scores": ctx.scores[:3]})
         return rows
     finally:

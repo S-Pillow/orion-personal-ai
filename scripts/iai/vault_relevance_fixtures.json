@@ -176,32 +176,38 @@
    "n_dog_food": {
     "question": "What brand of dog food does Biscuit eat?",
     "history": [],
-    "expect": null
+    "expect": null,
+    "topic": "Dog.md"
    },
    "n_choir_time": {
     "question": "What time does choir rehearsal start?",
     "history": [],
-    "expect": null
+    "expect": null,
+    "topic": "Rehearsal.md"
    },
    "n_car_color": {
     "question": "What color is the Subaru?",
     "history": [],
-    "expect": null
+    "expect": null,
+    "topic": "Car service.md"
    },
    "n_chess_opp": {
     "question": "Who did I play at chess club last week?",
     "history": [],
-    "expect": null
+    "expect": null,
+    "topic": "Chess.md"
    },
    "n_solar_cost": {
     "question": "What is the total price of the solar installation?",
     "history": [],
-    "expect": null
+    "expect": null,
+    "topic": "Solar.md"
    },
    "n_book_feb": {
     "question": "What book did the club choose for February?",
     "history": [],
-    "expect": null
+    "expect": null,
+    "topic": "Book club.md"
    },
    "f_start": {
     "question": "And when does it start?",
@@ -442,17 +448,20 @@
    "n_boat_name": {
     "question": "What is the sailboat named?",
     "history": [],
-    "expect": null
+    "expect": null,
+    "topic": "Boat.md"
    },
    "n_guitar_brand": {
     "question": "What brand is my guitar?",
     "history": [],
-    "expect": null
+    "expect": null,
+    "topic": "Guitar.md"
    },
    "n_hotel_price": {
     "question": "How much is the hotel for the Austin conference?",
     "history": [],
-    "expect": null
+    "expect": null,
+    "topic": "Conference.md"
    },
    "f_when": {
     "question": "When is it again?",

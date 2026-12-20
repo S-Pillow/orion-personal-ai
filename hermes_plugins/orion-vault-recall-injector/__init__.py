@@ -56,14 +56,16 @@ _FOLLOWUP_RE = re.compile(
     r")"
 )
 
-# A message that points back at something and carries at most one content
-# word cannot be searched on its own.
+# A pronoun-like reference with at most one content word cannot be searched on
+# its own ("when does it start?"). A continuation marker only signals that when
+# nothing else is named ("what about the other one?"); "what about chess?" names
+# its topic and is searched.
 _REFERENCE_RE = re.compile(
-    r"(?i)(?:"
-    r"\b(?:it|its|that|this|those|these|them|they|there|she|he|her|him|his"
-    r"|one|same|other|again|then|earlier|above|previous)\b"
-    r"|^\s*(?:and|also|so|what about|how about|remind me)\b"
-    r")"
+    r"(?i)\b(?:it|its|that|this|those|these|them|they|there|she|he|her|him|his"
+    r"|one|same|again|then|earlier|above|previous)\b"
+)
+_CONTINUATION_RE = re.compile(
+    r"(?i)(?:\bother\b|^\s*(?:and|also|so|what about|how about|remind me)\b)"
 )
 
 _STOPWORDS = frozenset("""
@@ -137,11 +139,19 @@ def _looks_like_followup(text: str) -> bool:
 
 
 def _stem(word: str) -> str:
+    if len(word) > 4 and word.endswith(("ies", "ied")):
+        return word[:-3] + "y"
     for suffix in ("ing", "ed", "es", "s"):
-        if len(word) > len(suffix) + 3 and word.endswith(suffix):
-            word = word[: -len(suffix)]
+        if suffix == "s" and word.endswith("ss"):
             break
-    return word[:-1] if len(word) > 4 and word.endswith("e") else word
+        if len(word) > len(suffix) + 2 and word.endswith(suffix):
+            word = word[: -len(suffix)]
+            # stopp -> stop, runn -> run
+            if suffix in ("ing", "ed") and len(word) > 2 and word[-1] == word[-2] \
+                    and word[-1] not in "aeiouls":
+                word = word[:-1]
+            break
+    return word[:-1] if len(word) > 3 and word.endswith("e") else word
 
 
 def _content_words(text: str) -> set[str]:
@@ -155,7 +165,10 @@ def _is_underspecified(text: str) -> bool:
 
 def _needs_conversation_context(text: str) -> bool:
     # Points back at something and cannot be searched on its own.
-    return bool(_REFERENCE_RE.search(text)) and _is_underspecified(text)
+    words = len(_content_words(text))
+    if _REFERENCE_RE.search(text):
+        return words <= 1
+    return bool(_CONTINUATION_RE.search(text)) and words == 0
 
 
 def _looks_like_mutation_request(text: str) -> bool:
@@ -170,6 +183,7 @@ def _recent_context(
     conversation_history: Any,
     *,
     current_user_message: str,
+    labels: bool = True,
 ) -> str:
     if not isinstance(conversation_history, list):
         return ""
@@ -191,7 +205,7 @@ def _recent_context(
             continue
 
         label = "User" if role == "user" else "Assistant"
-        chunk = f"{label}: {text}"
+        chunk = f"{label}: {text}" if labels else text
         if len(chunk) > remaining:
             chunk = chunk[-remaining:]
         parts.append(chunk)
@@ -485,7 +499,7 @@ def _status_context(status: str, detail: str = "") -> str:
 def _supported_sources(
     sources: Iterable[Dict[str, Any]],
     eligible_scores: Dict[str, float],
-    cue: str,
+    support_text: str,
 ) -> list[Dict[str, Any]]:
     scored = [
         (eligible_scores[str(source.get("record_id") or "")], source)
@@ -496,7 +510,7 @@ def _supported_sources(
     if not scored:
         return []
     best = max(score for score, _ in scored)
-    cue_words = _content_words(cue)
+    cue_words = _content_words(support_text)
     kept = []
     for score, source in scored:
         if score < best - SOURCE_SCORE_MARGIN:
@@ -612,8 +626,15 @@ def _pre_llm_call_handler(ctx: Any):
             return None
         if cue == text[:MAX_QUERY_CHARS] and _needs_conversation_context(text):
             # Nothing earlier to resolve the reference against: never guess a topic.
-            return {"context": _clarify_context()} if _needs_vault_status(text) else None
+            if _needs_vault_status(text) or _CONTINUATION_RE.search(text):
+                return {"context": _clarify_context()}
+            return None
 
+        support_text = text
+        if cue != text[:MAX_QUERY_CHARS]:
+            support_text += "\n" + _recent_context(
+                conversation_history, current_user_message=text[:MAX_QUERY_CHARS], labels=False
+            )
         status_needed = _needs_vault_status(text)
         precheck = _relevance_precheck(ctx, cue)
         if precheck.get("status") == "unavailable":
@@ -650,7 +671,7 @@ def _pre_llm_call_handler(ctx: Any):
 
         eligible_scores = precheck.get("eligible_scores") or {}
         context = _evidence_context(
-            _supported_sources(retrieval.get("sources") or [], eligible_scores, cue),
+            _supported_sources(retrieval.get("sources") or [], eligible_scores, support_text),
             eligible_scores,
         )
         if not context:

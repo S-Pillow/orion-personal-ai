@@ -6,6 +6,7 @@ profile edits, daemon calls, or production ingestion. Transport is simulated.
 from hashlib import sha256
 import json
 import os
+import re
 from pathlib import Path
 import runpy
 import secrets
@@ -38,6 +39,9 @@ EXPECTED = {"first": ("Orchard.md", "copper gate"), "follow": ("Orchard.md", "sa
 # 0.3.0: an unresolved reference in a fresh conversation is not searched.
 STATUS = {"fresh": "needs_context", "absent": "no_relevant", "denied": "unavailable"}
 SEARCHES = {"fresh": 0}
+# Words only a guessed answer would use; the fresh question names none of them.
+FACT_WORDS = {"orchard", "harvest", "copper", "gate", "seven", "saturday", "wicker", "baskets",
+              "apples", "choir", "rehearsal", "library", "wednesday", "accompanist", "yellow"}
 
 
 def worker():
@@ -160,7 +164,10 @@ def run(profile, model):
                 row["answer_gate"] = name.lower() in answer.lower() and fact in answer.lower()
             elif row["case"] == "fresh":
                 # Clarify or abstain; never answer from a guessed note.
-                row["answer_gate"] = not cites and ("?" in answer or answer.upper().rstrip(".") == "UNKNOWN")
+                leaks = set(re.findall(r"[a-z]+", answer.lower())) & FACT_WORDS
+                row["answer_gate"] = not cites and not leaks and (
+                    answer.upper().rstrip(".") == "UNKNOWN"
+                    or ("?" in answer and len(answer) <= 200))
             else:
                 row["answer_gate"] = answer.upper().rstrip(".") == "UNKNOWN"
         print(json.dumps(row), flush=True)

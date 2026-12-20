@@ -92,6 +92,29 @@ class DC02RelevanceTests(unittest.TestCase):
                          "What about the fence, how much was the quote?")
         self.assertEqual(self.sources(result), ["Fence.md"])
 
+    def test_named_topic_after_continuation_marker_is_searched(self):
+        fence = self.note("Fence.md", "The backyard fence quote from Cedar Line was 3,200 dollars.")
+        for message in ("What about the fence?", "Remind me about the fence."):
+            with self.subTest(message=message):
+                ctx, hook = self.hook(recall(vault_hit("f", 0.9, fence)))
+                result = hook(user_message=message, conversation_history=[])
+                self.assertEqual(len(ctx.mcp_calls), 1)
+                self.assertEqual(self.sources(result), ["Fence.md"])
+
+    def test_unresolved_remind_me_asks_for_context(self):
+        ctx, hook = self.hook()
+        result = hook(user_message="Remind me what we decided.", conversation_history=[])
+        self.assertIn('status="needs_context"', result["context"])
+        self.assertEqual(ctx.mcp_calls, [])
+
+    def test_cue_wrapper_words_do_not_count_as_support(self):
+        # Shares only the cue labels ("question", "context", "user") with the cue.
+        noise = self.note("Snow.md", "Context for the user question form: shear pins, garage shelf.")
+        ctx, hook = self.hook(recall(vault_hit("s", 0.80, noise)))
+        result = hook(user_message="When does it start?", conversation_history=HISTORY)
+        self.assertIn("Current user question", ctx.mcp_calls[0][2]["cue"])
+        self.assertEqual(self.sources(result), [])
+
     # Single-topic evidence --------------------------------------------------
 
     def test_runner_up_outside_margin_is_dropped(self):
@@ -133,7 +156,9 @@ class DC02RelevanceTests(unittest.TestCase):
 
     def test_content_words_ignore_question_and_vault_words(self):
         self.assertEqual(plugin._content_words("What do my notes say about it?"), set())
-        self.assertEqual(plugin._content_words("leaves"), plugin._content_words("leave"))
+        for a, b in (("leave", "leaves"), ("run", "running"), ("stop", "stopped"),
+                     ("try", "tries"), ("bake", "baking"), ("line", "lines"), ("pass", "passing")):
+            self.assertEqual(plugin._content_words(a), plugin._content_words(b), (a, b))
         self.assertEqual(plugin._content_words("Biscuit's vet"), {"biscuit", "vet"})
 
 

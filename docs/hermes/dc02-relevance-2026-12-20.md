@@ -6,6 +6,8 @@ Addresses the two open DC-02 findings in `docs/hermes/companion-qualification.md
 
 `scripts/iai/measure_vault_relevance.py` studies fixture notes into a disposable native iai 3.3.0 store (vault-study session, bge-small-en-v1.5, offline) and runs the injector's `pre_llm_call` hook on each question. The five pinned iai files match the Windows COMPANION pins byte for byte after line-ending normalization. Fixtures: `scripts/iai/vault_relevance_fixtures.json`.
 
+Near misses (topic present, fact absent) pass only with no note or the named on-topic note.
+
 - **design**: 30 notes, 45 questions (direct, paraphrased, unsupported, near miss, fresh vague, follow-up). Used to choose the rules.
 - **held_out**: 20 different notes, 32 questions, written after the rules were fixed and not tuned afterwards.
 
@@ -27,15 +29,16 @@ The original two-note probe cases on 0.3.0: first, follow-up, and switch each ge
 
 ## Change (injector 0.3.0)
 
-1. **Unresolved references.** A message with at most one content word that points back at something (it, that, the other one, and…, what about…, remind me…) is not searched without history. The hook returns `status="needs_context"`, telling the model to ask which topic is meant if the user is asking about notes or a past decision, and otherwise to answer normally.
+1. **Unresolved references.** Without history, a message is not searched when it has a pronoun-like reference (it, that, this, one, again…) and at most one content word, or a continuation marker (and…, what about…, remind me…, other) and no content word. "What about the fence?" names its topic and is searched. The hook returns `status="needs_context"`, telling the model to ask which topic is meant if the user is asking about notes or a past decision, and otherwise to answer normally.
 2. **History only when needed.** History is added to the search cue only when the message has at most one content word. Self-contained messages are searched alone.
 3. **Single-topic evidence.** Sources more than `SOURCE_SCORE_MARGIN` (0.06) below the best eligible score are dropped. The smallest observed lead of a correct note was 0.074.
-4. **Word support for weaker matches.** Below `STRONG_RECALL_SCORE` (0.85), a source is supplied only if it shares a content word (stopwords removed, simple suffix stemming) with the cue.
+4. **Word support for weaker matches.** Below `STRONG_RECALL_SCORE` (0.85), a source is supplied only if it shares a content word (stopwords removed, simple suffix stemming) with the user's message or, for follow-ups, the prior messages. The search wrapper and role labels do not count.
 
 `MIN_RECALL_SCORE` (0.50), source resolution, wrappers and statuses are unchanged.
 
 ## Known limits
 
+- The stemmer handles regular forms (leave/leaves, run/running, try/tries, bake/baking) but not irregular ones (tooth/teeth, buy/bought) or very short words (use/used).
 - Word overlap cannot tell senses apart: "bank password" matched a food bank note, "medications I'm allergic to" matched the dog's allergy note. The model receives one weak note and must say it does not answer.
 - A close runner-up sharing a word is still supplied (held-out `h_boat`).
 - A paraphrase sharing no word with its note and scoring below 0.85 would be withheld. None occurred in either set.
