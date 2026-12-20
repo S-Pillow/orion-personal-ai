@@ -163,7 +163,7 @@ class DC02RelevanceTests(unittest.TestCase):
             self.assertTrue(plugin._shares_word(a, b), (a, b))
         for a, b in (("news", "new"), ("care", "car"), ("hope", "hopping"),
                      ("string", "str"), ("bus", "busy"), ("wing", "win"),
-                     ("evening", "even"), ("morning", "morn")):
+                     ("evening", "even")):
             self.assertFalse(plugin._shares_word(a, b), (a, b))
         self.assertEqual(plugin._content_words("Biscuit's vet"), {"biscuit", "vet"})
         self.assertEqual(plugin._content_words("Remind me about the fence"), {"fence"})

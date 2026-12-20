@@ -38,7 +38,7 @@ The original two-note probe cases on 0.3.0: first, follow-up, and switch each ge
 
 ## Known limits
 
-- Word matching covers regular inflections of bases with four or more letters (leave/leaves, stop/stopped, battery/batteries, bake/baking). Shorter bases (run/running, use/used, pie/pies) and irregular forms (tooth/teeth, buy/bought) do not match; the trade favours never pairing unrelated words (new/news, car/care).
+- Word matching covers regular inflections of bases with four or more letters (leave/leaves, stop/stopped, battery/batteries, bake/baking). Shorter bases (run/running, use/used, pie/pies) and irregular forms (tooth/teeth, buy/bought) do not match; the trade favours never pairing unrelated words (new/news, car/care). A real word that is literally another word plus a suffix still pairs with it (morn/morning); the common case, even/evening, is removed by making even a stopword.
 - Word overlap cannot tell senses apart: "bank password" matched a food bank note, "medications I'm allergic to" matched the dog's allergy note. The model receives one weak note and must say it does not answer.
 - A close runner-up sharing a word is still supplied (held-out `h_boat`).
 - A paraphrase sharing no word with its note and scoring below 0.85 would be withheld. None occurred in either set.
