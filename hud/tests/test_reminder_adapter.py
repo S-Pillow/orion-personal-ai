@@ -566,16 +566,19 @@ class ReminderCompatibilityGateTests(unittest.TestCase):
             ref = git_dir / "refs" / "heads" / "main"
             ref.parent.mkdir(parents=True)
             ref.write_text(EXPECTED_HERMES_HEAD + "\n", encoding="utf-8")
+            self.assertEqual(read_git_head(root), EXPECTED_HERMES_HEAD)
             original = Path.read_text
 
             def fail_ref(path, *args, **kwargs):
-                if path == ref:
+                # Windows runners can spell TEMP with its short directory alias.
+                if path.samefile(ref):
                     raise OSError("denied")
                 return original(path, *args, **kwargs)
 
             with patch.object(Path, "read_text", autospec=True, side_effect=fail_ref):
-                with self.assertRaises(ReminderAdapterUnavailable):
+                with self.assertRaisesRegex(ReminderAdapterUnavailable, "symbolic HEAD") as caught:
                     read_git_head(root)
+                self.assertEqual(str(caught.exception.__cause__), "denied")
 
 
 if __name__ == "__main__":
