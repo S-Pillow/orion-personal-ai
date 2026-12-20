@@ -23,6 +23,7 @@ from reminder_adapter import (  # noqa: E402
     ReminderInputError,
     ReminderNotFound,
     CompanionJobs,
+    configured_channel,
     QUALIFIED_SOURCES,
     read_git_head,
     validate_hermes_compatibility,
@@ -503,6 +504,18 @@ class ReminderCompatibilityGateTests(unittest.TestCase):
             with self.assertRaises(ReminderAdapterUnavailable):
                 jobs.history(job_id="a", limit=1)
             self.assertEqual(db.read_bytes(), b"corrupt")
+
+    def test_destination_is_local_bounded_and_explicit(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp).resolve() / "Orion/operator/reminder-discord-channel.txt"
+            path.parent.mkdir(parents=True)
+            root = str(Path(tmp).resolve())
+            self.assertEqual(configured_channel(root), "")
+            for bad in (b"default", b"123456789012345678,1", b"0" * 18, b"2" * 23, b"\xff"):
+                path.write_bytes(bad)
+                self.assertEqual(configured_channel(root), "")
+            path.write_bytes(b"123456789012345678\r\n")
+            self.assertEqual(configured_channel(root), "123456789012345678")
 
     def test_unconfigured_delivery_and_non_allowlisted_actions_send_nothing(self):
         def forbidden(*a, **kw):

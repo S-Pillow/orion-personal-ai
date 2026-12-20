@@ -802,13 +802,28 @@ class CompanionJobs:
         return {key: rows[0] for key in ids if (rows := self.history(job_id=key, limit=1))}
 
 
+def configured_channel(local_app_data: str | None = None) -> str:
+    """Read only the operator's explicit, installation-local delivery selection."""
+    root = local_app_data or os.environ.get("LOCALAPPDATA")
+    if not root:
+        return ""
+    path = Path(root) / "Orion" / "operator" / "reminder-discord-channel.txt"
+    try:
+        if not path.is_file() or path.resolve() != path or path.stat().st_size > 22:
+            return ""
+        value = path.read_text(encoding="ascii").rstrip("\r\n")
+    except (OSError, UnicodeError, RuntimeError):
+        return ""
+    return value if re.fullmatch(r"[1-9][0-9]{16,19}", value) else ""
+
+
 def build_runtime_reminder_adapter(*, request: Callable) -> ReminderAdapter:
     root = default_hermes_root()
     home = companion_home()
     if not home.is_dir() or (home / "cron" / "output").resolve() != home / "cron" / "output":
         raise ReminderAdapterUnavailable("COMPANION storage unavailable")
     validate_hermes_compatibility(root)
-    jobs = CompanionJobs(request, home, os.environ.get("ORION_REMINDER_DISCORD_CHANNEL", ""))
+    jobs = CompanionJobs(request, home, configured_channel())
     return ReminderAdapter(
         cronjob_fn=jobs, latest_executions_fn=jobs.latest, list_executions_fn=jobs.history,
         cron_output_dir_fn=lambda: home / "cron" / "output", create_available=bool(jobs.channel),
