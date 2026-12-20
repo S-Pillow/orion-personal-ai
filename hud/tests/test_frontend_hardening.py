@@ -43,7 +43,7 @@ class FrontendHardeningContractTests(unittest.TestCase):
             APP_JS,
         )
         self.assertIn(
-            'const assistant = { body: null };',
+            'const assistant = { body: null, speech };',
             APP_JS,
         )
         self.assertIn(
