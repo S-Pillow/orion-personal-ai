@@ -3,7 +3,7 @@ $ErrorActionPreference = "Stop"
 
 $script:OrionHudUrl = "http://127.0.0.1:8765/"
 $script:OrionHudPort = 8765
-$script:OrionHudServerPrefix = "OrionHUD/2A"
+$script:OrionHudServerPrefix = "OrionHUD/P4"
 $script:OrionHudTitleMarker = "<title>Orion // Personal AI Companion</title>"
 $script:HermesHostUri = "http://127.0.0.1:8642/health"
 $script:CompanionParked = Join-Path $env:LOCALAPPDATA "hermes\profiles\companion\gateway.parked"
@@ -65,7 +65,8 @@ function Test-OrionHudEndpoint {
         }
 
         $serverHeader = [string]$response.Headers["Server"]
-        if (-not $serverHeader.StartsWith(
+        # HttpWebResponse can join the server product tokens with a comma.
+        if (-not ($serverHeader -split '[,\s]', 2)[0].Equals(
             $script:OrionHudServerPrefix,
             [StringComparison]::OrdinalIgnoreCase
         )) {
@@ -74,7 +75,7 @@ function Test-OrionHudEndpoint {
 
         $reader = New-Object System.IO.StreamReader($response.GetResponseStream())
         $body = $reader.ReadToEnd()
-        return $body.Contains($script:OrionHudTitleMarker)
+        return $body.Contains($script:OrionHudTitleMarker) -and $body.Contains('src="/phase4-voice.js"')
     }
     catch {
         return $false
@@ -353,11 +354,16 @@ function Start-OrionHudBridge {
         [int]$TimeoutSeconds = 15
     )
 
-    $bridgePath = Join-Path $HudRoot "orion_hud_bridge.py"
+    $bridgePath = Join-Path $HudRoot "orion_phase4_voice_bridge.py"
+    $basePath = Join-Path $HudRoot "orion_hud_bridge.py"
     $projectionPath = Join-Path $HudRoot "action_projection.py"
     $indexPath = Join-Path $HudRoot "static\index.html"
 
-    foreach ($requiredPath in @($bridgePath, $projectionPath, $indexPath)) {
+    foreach ($requiredPath in @(
+        $bridgePath, $basePath, $projectionPath, $indexPath,
+        (Join-Path $HudRoot "static\phase4-voice.js"),
+        (Join-Path $HudRoot "static\phase4-voice.css")
+    )) {
         if (-not (Test-Path -LiteralPath $requiredPath)) {
             throw "Installed Orion HUD runtime is incomplete: $requiredPath"
         }

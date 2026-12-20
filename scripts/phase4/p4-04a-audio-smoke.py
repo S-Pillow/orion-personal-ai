@@ -72,7 +72,8 @@ def request_json(host: str, port: int, api_key: str, method: str, path: str, bod
         headers["Content-Length"] = str(len(payload))
     conn = http.client.HTTPConnection(host, port, timeout=timeout)
     try:
-        conn.request(method, path, body=payload, headers=headers)
+        # The shared host reserves unprefixed routes for the default profile.
+        conn.request(method, "/p/companion" + path, body=payload, headers=headers)
         response = conn.getresponse()
         data = response.read(MAX_RESPONSE_BYTES + 1)
         if len(data) > MAX_RESPONSE_BYTES:
@@ -82,10 +83,7 @@ def request_json(host: str, port: int, api_key: str, method: str, path: str, bod
         except (UnicodeError, json.JSONDecodeError):
             raise RuntimeError(f"non-JSON response from {path} (HTTP {response.status})") from None
         if not (200 <= response.status < 300):
-            message = parsed.get("message") or parsed.get("error") or f"HTTP {response.status}"
-            if isinstance(message, dict):
-                message = message.get("message") or message.get("code") or "gateway error"
-            raise RuntimeError(f"{path} failed: {message}")
+            raise RuntimeError(f"{path} failed (HTTP {response.status})")
         return parsed
     finally:
         conn.close()
@@ -151,7 +149,10 @@ def run_audio_round_trip(host: str, port: int, api_key: str) -> None:
     transcript = str(stt.get("transcript") or "").strip()
     if not transcript:
         raise RuntimeError("STT returned an empty transcript for synthesized speech")
-    print(f"P4-04A STT PASS transcript={transcript!r}")
+    words = set(re.findall(r"[a-z]+", transcript.lower()))
+    if not {"gateway", "audio", "check"}.issubset(words):
+        raise RuntimeError("STT omitted expected synthetic keywords")
+    print("P4-04A STT PASS synthetic keywords matched")
     print("P4-04A AUDIO ROUND-TRIP PASS")
 
 

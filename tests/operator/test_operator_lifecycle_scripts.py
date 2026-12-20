@@ -153,7 +153,13 @@ class TestOperatorLifecycleScripts(unittest.TestCase):
 
     def test_hud_helper_verifies_orion_identity_before_reuse_or_open(self):
         self.assertIn('$script:OrionHudUrl = "http://127.0.0.1:8765/"', self.hud_helper)
-        self.assertIn('$script:OrionHudServerPrefix = "OrionHUD/2A"', self.hud_helper)
+        self.assertIn('$script:OrionHudServerPrefix = "OrionHUD/P4"', self.hud_helper)
+        self.assertIn(r"($serverHeader -split '[,\s]', 2)[0].Equals(", self.hud_helper)
+        self.assertIn('src="/phase4-voice.js"', self.hud_helper)
+        self.assertIn('$bridgePath = Join-Path $HudRoot "orion_phase4_voice_bridge.py"', self.hud_helper)
+        for asset in ("phase4-voice.js", "phase4-voice.css"):
+            self.assertIn('Join-Path $HudRoot "static\\' + asset + '"', self.hud_helper)
+            self.assertIn('Join-Path $sourceHudStatic "' + asset + '"', self.installer)
         self.assertIn(
             '$script:OrionHudTitleMarker = "<title>Orion // Personal AI Companion</title>"',
             self.hud_helper,
@@ -217,6 +223,8 @@ class TestOperatorLifecycleScripts(unittest.TestCase):
         self.assertIn('$hudInstallRoot = Join-Path $orionRoot "hud"', self.installer)
         self.assertIn("Copy-Item -LiteralPath $sourceHudHelper", self.installer)
         self.assertIn("Copy-Item -LiteralPath $sourceHudBridge", self.installer)
+        self.assertIn('$sourceVoiceBridge = Join-Path $sourceHudRoot "orion_phase4_voice_bridge.py"', self.installer)
+        self.assertIn("Copy-Item -LiteralPath $sourceVoiceBridge -Destination $hudInstallRoot", self.installer)
         self.assertIn("Copy-Item -LiteralPath $sourceHudProjection", self.installer)
         self.assertIn('Copy-Item -Path (Join-Path $sourceHudStatic "*")', self.installer)
         self.assertIn("then accepted HUD", self.installer)
