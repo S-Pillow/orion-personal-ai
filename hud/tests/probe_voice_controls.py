@@ -68,6 +68,7 @@ def exercise(browser):
         messageInput.value = '';
         sendButton.disabled = true;
         transcript.innerHTML += '<div class="message assistant"><p class="message-body">Reply.</p></div>';
+        e.detail.speech?.("Reply.", true);
         sendButton.disabled = false;
       });
     """)
@@ -112,6 +113,15 @@ def exercise(browser):
     page.select_option("#sessionSelect", "one")
     assert page.evaluate("composer.dataset.interruptedSession") is None
     expect(button).to_have_attribute("aria-pressed", "false")
+    page.evaluate("sendButton.disabled = true")
+    for session, edited in (("two", False), ("one", True)):
+        record()
+        page.evaluate("completeSTT()")
+        expect(draft).to_have_value("synthetic")
+        if edited:
+            draft.fill("my edit")
+        page.select_option("#sessionSelect", session)
+        expect(draft).to_have_value("my edit" if edited else "")
     context.close()
     print("PTT fixture passed: stale responses, draft, session change, OFF, playback and interruption")
 

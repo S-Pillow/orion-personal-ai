@@ -1479,6 +1479,11 @@ function handleStreamEvent(eventName, data, assistant) {
       rememberRunLocator(state.sessionId, runId);
       setCore("THINKING", runId ? `Hermes run ${runId}` : "Hermes run started");
       updateRunControls();
+      if (state.startingTurn?.session === state.sessionId && state.startingTurn.interrupt) {
+        ui.composer.dataset.interruptedSession = state.sessionId;
+        void stopRun();
+      }
+      state.startingTurn = null;
       break;
     case "message.started":
       setCore("THINKING", "Generating response...");
@@ -1490,6 +1495,9 @@ function handleStreamEvent(eventName, data, assistant) {
         const assistantBody = ensureAssistantBody(assistant);
         const firstDelta = !assistantBody.textContent;
         assistantBody.textContent += delta;
+        if (state.activeRunId && (!runId || runId === state.activeRunId)) {
+          assistant.speech?.(delta, false);
+        }
         ui.transcript.scrollTop = ui.transcript.scrollHeight;
         if (firstDelta && !state.approvalEvent) corePresence.lookAt(ui.transcript);
       }
@@ -1562,6 +1570,8 @@ function handleStreamEvent(eventName, data, assistant) {
         data?.runtime,
       );
       syncProvenancePresentation();
+      assistant.speech?.("", true);
+      assistant.speech = null;
       state.activeRunId = "";
       clearRunLocator(runId);
       hideApproval();
@@ -1649,7 +1659,7 @@ function handleStreamEvent(eventName, data, assistant) {
   }
 }
 
-async function streamTurn(input) {
+async function streamTurn(input, speech) {
   const submittedSession = state.sessionId;
   const response = await fetch(`/api/orion/sessions/${encodeURIComponent(state.sessionId)}/chat/stream`, {
     method: "POST",
@@ -1672,7 +1682,7 @@ async function streamTurn(input) {
   if (ui.composer.dataset.interruptedSession === submittedSession) {
     delete ui.composer.dataset.interruptedSession;
   }
-  const assistant = { body: null };
+  const assistant = { body: null, speech };
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -1717,6 +1727,7 @@ async function sendMessage(event) {
     input = "[Orion HUD: Reply interrupted. The end may not have been heard.]\n" + input;
   }
   state.streaming = true;
+  state.startingTurn = { session: state.sessionId, interrupt: false };
   // Invalidate pre-turn reads even if they arrive after this turn has ended.
   state.historyRequestId += 1;
   state.evidenceRequestId += 1;
@@ -1730,11 +1741,12 @@ async function sendMessage(event) {
   corePresence.lookAt(ui.transcript);
 
   try {
-    await streamTurn(input);
+    await streamTurn(input, event.detail?.speech);
   } catch (error) {
     setCore("ERROR", `Turn failed: ${error.message}`);
   } finally {
     const unterminatedRunId = state.activeRunId;
+    state.startingTurn = null;
     state.streaming = false;
     state.activeRunId = "";
     if (unterminatedRunId || state.approvalEvent) {
@@ -1780,6 +1792,9 @@ async function stopRun() {
 
 ui.newSession.addEventListener("click", createSession);
 ui.composer.addEventListener("submit", sendMessage);
+ui.composer.addEventListener("orion-interrupt", () => {
+  if (state.startingTurn?.session === state.sessionId) state.startingTurn.interrupt = true;
+});
 ui.stopButton.addEventListener("click", stopRun);
 ui.sessionSelect.addEventListener("change", async () => {
   if (

@@ -1,3 +1,7 @@
+.foreground-workspace:has(.phase4-voice-controls) {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
 .phase4-voice-controls {
   display: grid;
   grid-column: 1 / -1;

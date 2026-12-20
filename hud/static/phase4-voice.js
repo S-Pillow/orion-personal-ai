@@ -56,12 +56,12 @@ if (composer && messageInput && sendButton && stopButton && sessionSelect && tra
   let captureEpoch = 0;
   let pending = false;
   let pendingSTT = null;
+  let deferredDraft = null;
   let activeAudio = null;
   let activeAudioResolve = null;
   let activeSpeechController = null;
   let speechEpoch = 0;
   let speechQueue = Promise.resolve();
-  let voiceTurn = null;
 
   function setStatus(text, detail = "") {
     status.textContent = detail ? `VOICE · ${text} · ${detail}` : `VOICE · ${text}`;
@@ -127,6 +127,7 @@ if (composer && messageInput && sendButton && stopButton && sessionSelect && tra
     }
     stopSpeechPlayback();
     if (!stopButton.disabled) stopButton.click();
+    else composer.dispatchEvent(new Event("orion-interrupt"));
   }
 
   function blobToDataUrl(blob) {
@@ -144,20 +145,21 @@ if (composer && messageInput && sendButton && stopButton && sessionSelect && tra
       setStatus("PUSH TO TALK", "NO SPEECH DETECTED · WAKE OFF");
       return;
     }
-    if (sendButton.disabled || messageInput.value.trim()) {
+    if (messageInput.value.trim()) {
       setStatus("PUSH TO TALK", "TURN BUSY OR DRAFT PRESENT · RECORD AGAIN");
       return;
     }
     messageInput.value = clean;
     messageInput.dispatchEvent(new Event("input", { bubbles: true }));
-    voiceTurn = speakReplies && {
-      session: sessionSelect.value,
-      body: null,
-      previousBody: latestAssistantBody(),
-      queuedChars: 0,
-      finalFlushed: false,
-    };
-    composer.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    if (sendButton.disabled) {
+      deferredDraft = clean;
+      setStatus("PUSH TO TALK", "TRANSCRIPT IN DRAFT · REVIEW AND SEND WHEN READY");
+      return;
+    }
+    composer.dispatchEvent(new CustomEvent("submit", {
+      bubbles: true, cancelable: true,
+      detail: { speech: speakReplies ? speechForTurn() : null },
+    }));
     setStatus("CONVERSATION", "TRANSCRIPT SENT · WAKE OFF");
   }
 
@@ -192,7 +194,6 @@ if (composer && messageInput && sendButton && stopButton && sessionSelect && tra
     }
 
     interruptSpeechAndRun();
-    voiceTurn = null;
     const epoch = ++captureEpoch;
     const session = sessionSelect.value;
     const mimeType = supportedMimeType();
@@ -310,69 +311,30 @@ if (composer && messageInput && sendButton && stopButton && sessionSelect && tra
       });
   }
 
-  function latestAssistantBody() {
-    const nodes = transcript.querySelectorAll(".message.assistant .message-body");
-    return nodes.length ? nodes[nodes.length - 1] : null;
-  }
-
-  function queueCompletedSpeech() {
-    if (!voiceTurn || !speakReplies || voiceTurn.session !== sessionSelect.value) return;
-    const body = latestAssistantBody();
-    if (!body) return;
-    if (!voiceTurn.body) {
-      if (body === voiceTurn.previousBody) return;
-      voiceTurn.body = body;
-      voiceTurn.queuedChars = 0;
-      voiceTurn.finalFlushed = false;
-    } else if (voiceTurn.body !== body) {
-      voiceTurn.body = body;
-      voiceTurn.queuedChars = 0;
-      voiceTurn.finalFlushed = false;
-    }
-    const text = String(body.textContent || "");
-    const remainder = text.slice(voiceTurn.queuedChars);
-    if (!remainder) return;
-
-    let consumed = 0;
-    const sentencePattern = /[^.!?\n]+[.!?](?:\s+|$)|[^\n]+\n+/g;
-    for (const match of remainder.matchAll(sentencePattern)) {
-      const chunk = match[0].trim();
-      consumed = (match.index || 0) + match[0].length;
-      if (chunk) enqueueSpeech(chunk);
-    }
-    if (consumed) voiceTurn.queuedChars += consumed;
-  }
-
-  function flushFinalSpeech() {
-    if (!voiceTurn || voiceTurn.finalFlushed || voiceTurn.session !== sessionSelect.value) return;
-    let body = voiceTurn.body;
-    if (!body) {
-      const latest = latestAssistantBody();
-      if (!latest || latest === voiceTurn.previousBody) {
-        voiceTurn.finalFlushed = true;
-        voiceTurn = null;
-        setStatus("PUSH TO TALK", "WAKE OFF");
-        return;
+  // Only the accepted voice submission receives this callback. History,
+  // typed submissions and Markdown replacement never supply speech.
+  function speechForTurn() {
+    const session = sessionSelect.value;
+    const epoch = speechEpoch;
+    let buffer = "";
+    return (delta, final) => {
+      if (!speakReplies || epoch !== speechEpoch || session !== sessionSelect.value) return;
+      buffer += delta;
+      while (buffer) {
+        // Wait for whitespace after punctuation across split stream frames.
+        const boundary = buffer.search(/[.!?](?=\s)|\n/);
+        if (boundary < 0 && !final && buffer.length <= 1000) break;
+        let end = boundary < 0 ? buffer.length : boundary + 1;
+        if (end > 1000) {
+          const space = buffer.lastIndexOf(" ", 999);
+          end = space > 0 ? space + 1 : 1000;
+          if (/[\uD800-\uDBFF]/.test(buffer[end - 1])) end -= 1;
+        }
+        enqueueSpeech(buffer.slice(0, end));
+        buffer = buffer.slice(end);
       }
-      body = latest;
-      voiceTurn.body = body;
-      voiceTurn.queuedChars = 0;
-    }
-    const text = String(body.textContent || "");
-    const remainder = text.slice(voiceTurn.queuedChars).trim();
-    if (remainder) enqueueSpeech(remainder);
-    voiceTurn.finalFlushed = true;
-    voiceTurn = null;
-    setStatus("PUSH TO TALK", "WAKE OFF");
+    };
   }
-
-  const transcriptObserver = new MutationObserver(() => queueCompletedSpeech());
-  transcriptObserver.observe(transcript, { childList: true, subtree: true, characterData: true });
-
-  const sendObserver = new MutationObserver(() => {
-    if (!sendButton.disabled && voiceTurn) flushFinalSpeech();
-  });
-  sendObserver.observe(sendButton, { attributes: true, attributeFilter: ["disabled"] });
 
   voiceButton.addEventListener("click", () => {
     if (recorder && recorder.state !== "inactive") stopRecording();
@@ -384,7 +346,6 @@ if (composer && messageInput && sendButton && stopButton && sessionSelect && tra
     speakButton.setAttribute("aria-pressed", String(speakReplies));
     speakButton.textContent = `SPEAK REPLIES: ${speakReplies ? "ON" : "OFF"}`;
     if (!speakReplies) {
-      voiceTurn = null;
       if (activeSpeechController || (activeAudio && !activeAudio.ended)) {
         composer.dataset.interruptedSession = sessionSelect.value;
       }
@@ -403,13 +364,21 @@ if (composer && messageInput && sendButton && stopButton && sessionSelect && tra
   }
 
   function leaveSession() {
+    if (deferredDraft !== null && messageInput.value === deferredDraft) {
+      messageInput.value = "";
+      messageInput.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    deferredDraft = null;
     delete composer.dataset.interruptedSession;
     cancelCapture();
-    voiceTurn = null;
     stopSpeechPlayback();
   }
   messageInput.addEventListener("input", (event) => {
+    deferredDraft = null;
     if (event.isTrusted && pending) cancelCapture();
+  });
+  composer.addEventListener("submit", () => {
+    if (!messageInput.value) deferredDraft = null;
   });
   sessionSelect.addEventListener("change", leaveSession);
   document.getElementById("newSession")?.addEventListener("click", leaveSession);

@@ -129,10 +129,10 @@ class Phase4VoiceUnitTests(unittest.TestCase):
         self.assertIn("grid-template-columns: repeat(2, minmax(0, 1fr))", css)
         self.assertIn("grid-column: 1 / -1", css)
 
-    def test_voice_turn_ignores_previous_assistant_and_aborts_inflight_tts(self):
+    def test_voice_turn_uses_its_own_stream_and_aborts_inflight_tts(self):
         source = (HUD_ROOT / "static" / "phase4-voice.js").read_text(encoding="utf-8")
-        self.assertIn("previousBody: latestAssistantBody()", source)
-        self.assertIn("body === voiceTurn.previousBody", source)
+        self.assertIn("speech: speakReplies ? speechForTurn() : null", source)
+        self.assertNotIn("transcript.querySelectorAll", source)
         self.assertIn("activeSpeechController.abort()", source)
         self.assertIn('error?.name === "AbortError"', source)
 
@@ -223,6 +223,9 @@ class Phase4VoiceIntegrationTests(unittest.TestCase):
         self.assertFalse(any(c["path"] == "/api/audio/transcribe" for c in FakeVoiceHermesHandler.calls[before:]))
 
     def test_tts_is_allowlisted_and_server_authenticated(self):
+        status, _, _ = self.request("POST", "/api/orion/voice/speak", {"text": "x" * 4001})
+        self.assertEqual(status, 413)
+        self.assertFalse(any(c["path"] == "/api/audio/speak" for c in FakeVoiceHermesHandler.calls))
         status, _, data = self.request("POST", "/api/orion/voice/speak", {"text": "Hello there."})
         self.assertEqual(status, 200)
         self.assertIn(b"data:audio/wav;base64", data)
