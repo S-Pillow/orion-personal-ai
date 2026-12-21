@@ -17,9 +17,11 @@ function Get-OrionGatewayIdentity {
     $parent = Get-CimInstance Win32_Process -Filter "ProcessId = $([int]$process.ParentProcessId)" -ErrorAction Stop
     $launcher = Join-Path $root "gateway-service\Hermes_Gateway.vbs"
     $problem = $null
-    $notFromTask = $false
-    if ($listeners.Count -ne 1 -or $listeners[0].LocalAddress -ne "127.0.0.1") {
-        $problem = "expected exactly one listener on 127.0.0.1:8642, found $($listeners.Count)"
+    if ($listeners.Count -ne 1) {
+        $problem = "expected exactly one listener on port 8642, found $($listeners.Count)"
+    }
+    elseif ($listeners[0].LocalAddress -ne "127.0.0.1") {
+        $problem = "port 8642 listens on $($listeners[0].LocalAddress), not 127.0.0.1"
     }
     elseif ($listeners[0].OwningProcess -ne $gateway.pid) {
         $problem = "port 8642 is held by PID $($listeners[0].OwningProcess), not the recorded gateway PID $($gateway.pid)"
@@ -27,23 +29,21 @@ function Get-OrionGatewayIdentity {
     elseif (!$process) {
         $problem = "recorded gateway PID $($gateway.pid) is not running"
     }
-    elseif (!$parent -or $parent.Name -ne "wscript.exe" -or
-        $parent.CreationDate -gt $process.CreationDate -or
-        $parent.CommandLine -notmatch ([regex]::Escape($launcher) + '"?\s*$')) {
-        $parentName = if ($parent) { $parent.Name } else { "no longer running" }
-        $problem = "gateway PID $($process.ProcessId) was not started by the Hermes_Gateway scheduled task (parent: $parentName)"
-        $notFromTask = $true
+    elseif (!$parent -or $parent.CreationDate -gt $process.CreationDate) {
+        $problem = "gateway PID $($process.ProcessId) cannot be verified as started by the Hermes_Gateway scheduled task: its parent process is no longer running"
+    }
+    elseif ($parent.Name -ne "wscript.exe") {
+        $problem = "gateway PID $($process.ProcessId) was not started by the Hermes_Gateway scheduled task (parent: $($parent.Name), PID $($parent.ProcessId))"
+    }
+    elseif ($parent.CommandLine -notmatch ([regex]::Escape($launcher) + '"?\s*$')) {
+        $problem = "gateway PID $($process.ProcessId) cannot be verified as started by the Hermes_Gateway scheduled task: its wscript.exe parent runs a different script"
     }
     elseif (!$process.ExecutablePath.StartsWith("$root\tools\", [StringComparison]::OrdinalIgnoreCase) -or
         $process.CommandLine -notmatch 'hermes_cli\.main\s+gateway\s+run\b') {
         $problem = "gateway PID $($process.ProcessId) is not the expected Hermes gateway executable"
     }
     if ($problem) {
-        $message = "Cannot verify shared Hermes listener ownership: $problem."
-        if ($notFromTask) {
-            $message += " A gateway started by 'hermes gateway start/restart' cannot be adopted. Run 'hermes -p default gateway stop', then Start Orion again so it starts the gateway through the scheduled task."
-        }
-        throw $message
+        throw "Cannot verify shared Hermes listener ownership: $problem."
     }
     return "$($process.ProcessId)/$($parent.CreationDate.ToUniversalTime().Ticks)/$($process.CreationDate.ToUniversalTime().Ticks)"
 }

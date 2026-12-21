@@ -347,7 +347,12 @@ class TestOperatorLifecycleScripts(unittest.TestCase):
     def test_ownership_failure_names_the_reason_and_remedy(self):
         self.assertIn("Cannot verify shared Hermes listener ownership: $problem.", self.hud_helper)
         self.assertIn("was not started by the Hermes_Gateway scheduled task", self.hud_helper)
-        self.assertIn("Run 'hermes -p default gateway stop', then Start Orion again", self.hud_helper)
+        self.assertIn("cannot be verified as started by the Hermes_Gateway scheduled task", self.hud_helper)
+        self.assertIn("not 127.0.0.1", self.hud_helper)
+        # The recovery advice belongs to Start only; Stop prints the reason alone.
+        self.assertNotIn("then run Start Orion again", self.hud_helper)
+        self.assertNotIn("then run Start Orion again", self.stop)
+        self.assertIn("then run Start Orion again", self.start)
         self.assertIn("Cannot verify shared Hermes listener ownership", self.readme)
 
     def test_operator_readme_tracks_current_prd_rocm_and_hud_integration(self):

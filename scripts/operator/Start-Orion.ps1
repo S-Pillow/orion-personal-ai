@@ -399,6 +399,9 @@ catch {
     Write-Host ""
     Write-Host "START ORION FAILED"
     Write-Host $_.Exception.Message
+    if ($_.Exception.Message -like "*Hermes_Gateway scheduled task*") {
+        Write-Host "Start Orion only adopts a gateway started by the Hermes_Gateway task. If it was started another way (for example 'hermes gateway start' or 'hermes gateway restart'), run 'hermes -p default gateway stop', confirm port 8642 is free, then run Start Orion again."
+    }
 
     if ($runtimeRecorded) {
         Write-Host "Launcher state retained. Run Stop Orion to clean up owned processes."
