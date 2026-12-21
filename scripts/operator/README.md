@@ -36,6 +36,12 @@ The shared-host path expects the reviewed Windows installation under `%LOCALAPPD
 - `Start-Orion.ps1` refuses to start a new Orion session while persisted Ollama descendant cleanup is pending. The operator must run Stop Orion again so the retained identities can be reconciled safely instead of overwriting them.
 - `launcher-session.json` is removed only after COMPANION is down, any Orion-owned HUD bridge is handled, the Orion-owned Ollama parent is handled, and all persisted/fresh identity-matched Ollama descendants are confirmed gone.
 - The scripts do not directly start or stop `iai-mcp-daemon`; iai demand-wake, idle, and HIBERNATION behavior remain iai/Hermes-owned.
+- The desktop shortcuts pass `-PauseOnFailure`, so a failed Start or Stop keeps its window open until Enter is pressed. Successful runs and direct script runs without the switch close as before.
+
+## Troubleshooting
+
+- **"Cannot verify shared Hermes listener ownership: ... was not started by the Hermes_Gateway scheduled task"**. The shared gateway was started outside the task, for example by `hermes gateway start` or `hermes gateway restart`, and Start Orion will not adopt it. Run `hermes -p default gateway stop`, confirm port 8642 is free, then run Start Orion, which starts the gateway through the task. To restart the gateway deliberately, follow the controlled procedure in `docs/hermes/mem-utf8-windows-resume-2026-12-15.md` section 3 instead of `gateway restart`.
+- **Open Native iai Brain does nothing**. iai Brain is a separate dashboard that Orion does not start. Run `iai brain` in a terminal to serve it on 127.0.0.1:4477. It can capture memories and hint records for forgetting, so close it when finished.
 
 ## ROCm 7.1 correction evidence
 

@@ -3,11 +3,21 @@ param(
     [int]$HermesHealthTimeoutSeconds = 90,
     [int]$OllamaHealthTimeoutSeconds = 60,
     [int]$HudHealthTimeoutSeconds = 15,
-    [switch]$NoBrowser
+    [switch]$NoBrowser,
+    [switch]$PauseOnFailure
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+
+function Wait-OrionFailureAcknowledgement {
+    # Shortcut launches close the console on exit; keep a failure readable.
+    if (!$PauseOnFailure) { return }
+    try {
+        Write-Host ""
+        [void](Read-Host "Press Enter to close this window")
+    } catch {}
+}
 
 $stateRoot = Join-Path $env:LOCALAPPDATA "Orion\operator"
 $statePath = Join-Path $stateRoot "launcher-session.json"
@@ -364,6 +374,7 @@ try {
         }
 
         Write-Host "Launcher session state was preserved. Run Stop Orion to return to clean-off before retrying."
+        Wait-OrionFailureAcknowledgement
         exit 1
     }
 
@@ -388,6 +399,9 @@ catch {
     Write-Host ""
     Write-Host "START ORION FAILED"
     Write-Host $_.Exception.Message
+    if ($_.Exception.Message -like "*Hermes_Gateway scheduled task*") {
+        Write-Host "Start Orion only adopts a gateway started by the Hermes_Gateway task. If it was started another way (for example 'hermes gateway start' or 'hermes gateway restart'), run 'hermes -p default gateway stop', confirm port 8642 is free, then run Start Orion again."
+    }
 
     if ($runtimeRecorded) {
         Write-Host "Launcher state retained. Run Stop Orion to clean up owned processes."
@@ -401,5 +415,6 @@ catch {
         } catch {}
     }
 
+    Wait-OrionFailureAcknowledgement
     exit 1
 }
