@@ -127,6 +127,21 @@ class DC02RelevanceTests(unittest.TestCase):
         self.assertRegex(context, r"after \d+ms")
         self.assertNotIn("Users", context)
 
+    def test_paths_with_spaces_are_redacted_whole(self):
+        cases = {
+            "cannot open 'C:\\Users\\Jane Doe\\iai.js'": "cannot open '<path>'",
+            'spawn "C:\\Program Files\\node\\node.exe" failed': 'spawn "<path>" failed',
+            "spawn C:\\Program Files\\node\\node.exe ENOENT": "spawn <path>",
+            "read /home/jane doe/.iai-mcp/x (timeout)": "read <path>(timeout)",
+            "MCP call failed: TimeoutError": "MCP call failed: TimeoutError",
+        }
+        for raw, expected in cases.items():
+            with self.subTest(raw=raw):
+                detail = plugin._mcp_error_detail({"ok": False, "error": raw})
+                self.assertEqual(detail, expected)
+                for fragment in ("Jane", "Doe", "jane", "doe", "Program", "Files"):
+                    self.assertNotIn(fragment, detail)
+
     def test_bare_error_envelope_and_exception_still_fail_closed(self):
         for response, label in (({"ok": False}, "iai_recall_error:unspecified"),
                                 (RuntimeError("offline"), "iai_recall_unavailable:RuntimeError")):

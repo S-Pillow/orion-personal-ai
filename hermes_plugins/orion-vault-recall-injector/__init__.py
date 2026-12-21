@@ -124,7 +124,9 @@ def _mcp_payload(envelope: Any) -> Dict[str, Any] | None:
     return None
 
 
-_PATH_RE = re.compile(r"(?:[A-Za-z]:)?[\\/][^\s'\"]+")
+# A path runs to its closing quote or the next separator, spaces included
+# ("C:\\Users\\Jane Doe\\x.js"), so no fragment of a folder or user name leaks.
+_PATH_RE = re.compile(r"(?:[A-Za-z]:)?[\\/][^'\"(),;\r\n]*")
 
 
 def _mcp_error_detail(envelope: Any) -> str:
