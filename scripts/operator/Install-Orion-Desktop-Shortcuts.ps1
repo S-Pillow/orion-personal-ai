@@ -65,7 +65,7 @@ $shell = New-Object -ComObject WScript.Shell
 $startShortcutPath = Join-Path $desktop "Start Orion.lnk"
 $startShortcut = $shell.CreateShortcut($startShortcutPath)
 $startShortcut.TargetPath = $powershell
-$startShortcut.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$startDest`""
+$startShortcut.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$startDest`" -PauseOnFailure"
 $startShortcut.WorkingDirectory = $InstallDirectory
 $startShortcut.Description = "Start Orion (local model, Hermes COMPANION, then accepted HUD)"
 $startShortcut.IconLocation = "$powershell,0"
@@ -74,7 +74,7 @@ $startShortcut.Save()
 $stopShortcutPath = Join-Path $desktop "Stop Orion.lnk"
 $stopShortcut = $shell.CreateShortcut($stopShortcutPath)
 $stopShortcut.TargetPath = $powershell
-$stopShortcut.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$stopDest`""
+$stopShortcut.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$stopDest`" -PauseOnFailure"
 $stopShortcut.WorkingDirectory = $InstallDirectory
 $stopShortcut.Description = "Stop Orion cleanly and release Orion-owned HUD/local runtime resources"
 $stopShortcut.IconLocation = "$powershell,0"

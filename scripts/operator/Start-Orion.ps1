@@ -3,11 +3,21 @@ param(
     [int]$HermesHealthTimeoutSeconds = 90,
     [int]$OllamaHealthTimeoutSeconds = 60,
     [int]$HudHealthTimeoutSeconds = 15,
-    [switch]$NoBrowser
+    [switch]$NoBrowser,
+    [switch]$PauseOnFailure
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+
+function Wait-OrionFailureAcknowledgement {
+    # Shortcut launches close the console on exit; keep a failure readable.
+    if (!$PauseOnFailure) { return }
+    try {
+        Write-Host ""
+        [void](Read-Host "Press Enter to close this window")
+    } catch {}
+}
 
 $stateRoot = Join-Path $env:LOCALAPPDATA "Orion\operator"
 $statePath = Join-Path $stateRoot "launcher-session.json"
@@ -364,6 +374,7 @@ try {
         }
 
         Write-Host "Launcher session state was preserved. Run Stop Orion to return to clean-off before retrying."
+        Wait-OrionFailureAcknowledgement
         exit 1
     }
 
@@ -401,5 +412,6 @@ catch {
         } catch {}
     }
 
+    Wait-OrionFailureAcknowledgement
     exit 1
 }

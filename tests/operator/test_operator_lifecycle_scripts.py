@@ -331,6 +331,25 @@ class TestOperatorLifecycleScripts(unittest.TestCase):
             self.stop.index("ORION STOPPED"),
         )
 
+    def test_shortcut_failures_stay_readable(self):
+        installer = (ROOT / "scripts/operator/Install-Orion-Desktop-Shortcuts.ps1").read_text(encoding="utf-8")
+        self.assertEqual(installer.count('-PauseOnFailure"'), 2)
+        for name, script in (("start", self.start), ("stop", self.stop)):
+            with self.subTest(script=name):
+                self.assertIn("[switch]$PauseOnFailure", script)
+                failures = [i for i in range(len(script)) if script.startswith("exit 1", i)]
+                self.assertTrue(failures)
+                for index in failures:
+                    self.assertIn("Wait-OrionFailureAcknowledgement",
+                                  script[max(0, index - 120):index])
+                self.assertNotIn("Wait-OrionFailureAcknowledgement\n    exit 0", script)
+
+    def test_ownership_failure_names_the_reason_and_remedy(self):
+        self.assertIn("Cannot verify shared Hermes listener ownership: $problem.", self.hud_helper)
+        self.assertIn("was not started by the Hermes_Gateway scheduled task", self.hud_helper)
+        self.assertIn("Run 'hermes -p default gateway stop', then Start Orion again", self.hud_helper)
+        self.assertIn("Cannot verify shared Hermes listener ownership", self.readme)
+
     def test_operator_readme_tracks_current_prd_rocm_and_hud_integration(self):
         self.assertIn("Master PRD v2.9", self.readme)
         self.assertNotIn("Master PRD v2.8", self.readme)
