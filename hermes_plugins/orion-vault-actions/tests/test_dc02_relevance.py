@@ -115,6 +115,32 @@ class DC02RelevanceTests(unittest.TestCase):
         self.assertIn("Current user question", ctx.mcp_calls[0][2]["cue"])
         self.assertEqual(self.sources(result), [])
 
+    # MCP failures name their cause ----------------------------------------------
+
+    def test_mcp_error_envelope_reports_reason_and_elapsed_time(self):
+        envelope = {"ok": False, "error": "MCP call failed: TimeoutError from C:\\Users\\x\\iai.js"}
+        _, hook = self.hook(envelope)
+        context = hook(user_message="What do my notes say about the fence?",
+                       conversation_history=[])["context"]
+        self.assertIn('status="unavailable"', context)
+        self.assertIn("iai_recall_error:MCP call failed: TimeoutError from <path>", context)
+        self.assertRegex(context, r"after \d+ms")
+        self.assertNotIn("Users", context)
+
+    def test_bare_error_envelope_and_exception_still_fail_closed(self):
+        for response, label in (({"ok": False}, "iai_recall_error:unspecified"),
+                                (RuntimeError("offline"), "iai_recall_unavailable:RuntimeError")):
+            with self.subTest(label=label):
+                _, hook = self.hook(response)
+                context = hook(user_message="What do my notes say about the fence?",
+                               conversation_history=[])["context"]
+                self.assertIn('status="unavailable"', context)
+                self.assertIn(label, context)
+
+    def test_precheck_allows_for_the_windows_mcp_path(self):
+        self.assertGreaterEqual(plugin.PRECHECK_TIMEOUT_SECONDS, 5)
+        self.assertLess(plugin.PRECHECK_TIMEOUT_SECONDS, plugin.RETRIEVAL_TIMEOUT_SECONDS)
+
     # Single-topic evidence --------------------------------------------------
 
     def test_runner_up_outside_margin_is_dropped(self):

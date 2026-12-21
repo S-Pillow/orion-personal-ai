@@ -15,6 +15,7 @@ import concurrent.futures
 import hashlib
 import json
 import logging
+import time
 import os
 import re
 import stat
@@ -22,11 +23,14 @@ import threading
 from pathlib import Path
 from typing import Any, Dict, Iterable
 
-PLUGIN_VERSION = "0.3.0"
+PLUGIN_VERSION = "0.3.1"
 IAI_MCP_SERVER = "iai-mcp"
 IAI_RECALL_TOOL = "memory_recall"
 
-PRECHECK_TIMEOUT_SECONDS = 2
+# The MCP path on Windows (Hermes -> Node wrapper -> Python core, possibly a
+# daemon wake) was never timed at 2 s; live COMPANION calls failed at that bound.
+PRECHECK_TIMEOUT_SECONDS = 6
+MAX_ERROR_DETAIL_CHARS = 160
 RETRIEVAL_TIMEOUT_SECONDS = 8
 MIN_RECALL_SCORE = 0.50  # provisional until live vault-only calibration passes
 VAULT_STUDY_SESSION_ID = "vault-study"
@@ -118,6 +122,27 @@ def _mcp_payload(envelope: Any) -> Dict[str, Any] | None:
             return None
         return parsed if isinstance(parsed, dict) else None
     return None
+
+
+_PATH_RE = re.compile(r"(?:[A-Za-z]:)?[\\/][^\s'\"]+")
+
+
+def _mcp_error_detail(envelope: Any) -> str:
+    """A short, path-free reason from a Hermes MCP envelope with ok=false.
+
+    Hermes reports timeouts, disconnected servers and server errors as error
+    envelopes rather than exceptions; keep the reason so a failure names its
+    cause instead of looking like a malformed reply.
+    """
+    if not isinstance(envelope, dict):
+        return ""
+    error = envelope.get("error")
+    if isinstance(error, dict):
+        error = error.get("message") or error.get("error") or ""
+    text = _PATH_RE.sub("<path>", str(error or ""))
+    text = re.sub(r"[^\x20-\x7e]+", " ", text)
+    text = re.sub(r"\s+", " ", text).strip().rstrip(".")
+    return text[:MAX_ERROR_DETAIL_CHARS]
 
 
 def _flatten_content(content: Any) -> str:
@@ -292,6 +317,11 @@ def _vault_hit_candidates(payload: Dict[str, Any]) -> tuple[list[Dict[str, Any]]
 
 
 def _relevance_precheck(ctx: Any, cue: str) -> Dict[str, Any]:
+    started = time.monotonic()
+
+    def elapsed() -> str:
+        return f"{int((time.monotonic() - started) * 1000)}ms"
+
     try:
         envelope = ctx.call_mcp(
             IAI_MCP_SERVER,
@@ -302,12 +332,19 @@ def _relevance_precheck(ctx: Any, cue: str) -> Dict[str, Any]:
     except Exception as exc:
         return {
             "status": "unavailable",
-            "error": f"iai_recall_unavailable:{type(exc).__name__}",
+            "error": f"iai_recall_unavailable:{type(exc).__name__} after {elapsed()}",
+        }
+
+    if isinstance(envelope, dict) and envelope.get("ok") is False:
+        detail = _mcp_error_detail(envelope)
+        return {
+            "status": "unavailable",
+            "error": f"iai_recall_error:{detail or 'unspecified'} after {elapsed()}",
         }
 
     payload = _mcp_payload(envelope)
     if payload is None:
-        return {"status": "unavailable", "error": "iai_recall_invalid_response"}
+        return {"status": "unavailable", "error": f"iai_recall_invalid_response after {elapsed()}"}
 
     candidates, eligible_scores, top_vault_score = _vault_hit_candidates(payload)
     if not candidates:
