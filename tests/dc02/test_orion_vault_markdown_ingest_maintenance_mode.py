@@ -58,6 +58,13 @@ class MaintenanceModeTests(unittest.TestCase):
         hippo = types.ModuleType("iai_mcp.hippo")
         store_mod = types.ModuleType("iai_mcp.store")
         study_mod = types.ModuleType("iai_mcp.study")
+        brainview_mod = types.ModuleType("iai_mcp.brainview")
+
+        class BrainView:
+            def pin_direct(self, record_id, on=True):
+                return {"status": "pinned" if on else "unpinned", "record_id": record_id}
+
+        brainview_mod.BrainView = BrainView
 
         class AccessMode:
             EXCLUSIVE = object()
@@ -81,6 +88,7 @@ class MaintenanceModeTests(unittest.TestCase):
             "iai_mcp.hippo": hippo,
             "iai_mcp.store": store_mod,
             "iai_mcp.study": study_mod,
+            "iai_mcp.brainview": brainview_mod,
         }
         return modules, AccessMode, calls
 
@@ -104,6 +112,27 @@ class MaintenanceModeTests(unittest.TestCase):
         self.assertFalse(hasattr(runtime, "verify_open_store"))
         self.assertFalse(hasattr(core, "verify_open_store_db_identity"))
         self.assertFalse(hasattr(core, "_open_descriptor_matches_identity"))
+
+    def test_runtime_supplies_note_protection_backed_by_iai_pin(self):
+        modules, _AccessMode, _calls = self._fake_native_modules()
+        with (
+            mock.patch.dict(sys.modules, modules, clear=False),
+            mock.patch.object(core.importlib.metadata, "version", return_value="3.3.0"),
+        ):
+            runtime = core.load_iai_runtime()
+        self.assertIsInstance(runtime.note_protection, core.NoteProtection)
+        self.assertIs(runtime.note_protection.pin, core.iai_pin)
+        self.assertIs(runtime.note_protection.records_for_tag, core.iai_records_for_tag)
+
+    def test_iai_without_pin_is_refused(self):
+        modules, _AccessMode, _calls = self._fake_native_modules()
+        del modules["iai_mcp.brainview"].BrainView.pin_direct
+        with (
+            mock.patch.dict(sys.modules, modules, clear=False),
+            mock.patch.object(core.importlib.metadata, "version", return_value="3.3.0"),
+            self.assertRaisesRegex(core.AdapterError, r"^iai_pin_unavailable$"),
+        ):
+            core.load_iai_runtime()
 
     def test_conflicting_iai_store_env_fails_before_native_construction(self):
         modules, _AccessMode, calls = self._fake_native_modules()

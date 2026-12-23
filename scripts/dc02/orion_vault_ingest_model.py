@@ -74,6 +74,9 @@ class IaiRuntime:
     doc_tag: Callable[[str], str]
     study_document: Callable[..., Mapping[str, Any]]
     open_store: Callable[[Path], Any]
+    # Pins studied notes so iai's erasure sweep cannot delete them. None only
+    # for injected test runtimes; load_iai_runtime always supplies it.
+    note_protection: Any = None
 
 
 @dataclass(frozen=True)
