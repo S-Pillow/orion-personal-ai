@@ -117,6 +117,17 @@ class AdmissionAndPlanningTests(unittest.TestCase):
             with self.assertRaisesRegex(mod.AdapterError, "markdown_has_multiple_links"):
                 mod.scan_markdown_vault(vault)
 
+    def test_hidden_folders_are_never_imported(self):
+        # Obsidian keeps deleted notes in .trash and settings in .obsidian.
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td) / "vault"
+            for rel in (".trash/deleted.md", ".obsidian/plugins/x/README.md", "notes/.hidden/inner.md", "notes/kept.md", "top.md"):
+                path = vault / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("content long enough to count", encoding="utf-8")
+            names = [note.relative_path for note in mod.scan_markdown_vault(vault)]
+            self.assertEqual(names, ["notes/kept.md", "top.md"])
+
     def test_plan_uses_content_digest_not_mtime(self):
         with tempfile.TemporaryDirectory() as td:
             vault = Path(td) / "vault"
