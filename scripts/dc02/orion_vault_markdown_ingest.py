@@ -29,7 +29,13 @@ def _open_and_apply(runtime, store_root: Path, staged, plan):
     except Exception as exc:
         raise AdapterError(f"store_open_failed:{type(exc).__name__}:{exc}") from exc
     try:
-        reports = core.apply_plan(store, staged.paths, plan, runtime.study_document)
+        reports = core.apply_plan(
+            store,
+            staged.paths,
+            plan,
+            runtime.study_document,
+            getattr(runtime, "note_protection", None),
+        )
     except Exception as apply_exc:
         try:
             store.close()
