@@ -85,4 +85,4 @@ Open decision before step 4: whether the import root stays `C:\Personal\Me` (the
 
 ## 6. Upstream
 
-The behaviour is reportable to iai: ingested documents are deleted by default without any documentation, and the centrality protection the erasure gate relies on is never populated. The issue text uses only the synthetic reproduction and the aggregate counts above.
+Reported as [CodeAbra/iai-personal-memory-engine#202](https://github.com/CodeAbra/iai-personal-memory-engine/issues/202) on 2026-12-23. The behaviour is reportable because ingested documents are deleted by default without any documentation, and the centrality protection the erasure gate relies on is never populated. The issue text uses only the synthetic reproduction and the aggregate counts above.
