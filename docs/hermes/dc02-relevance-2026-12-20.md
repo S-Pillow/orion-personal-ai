@@ -49,3 +49,9 @@ The original two-note probe cases on 0.3.0: first, follow-up, and switch each ge
 ## Before live acceptance
 
 Run `probe_vault_conversation_windows.py --model` (#98) with injector 0.3.0 on Windows and check the model answers, then run this measurement against a copy of the real vault questions you care about. The plugin is still not deployed and still lacks a dedicated Hermes MCP grant.
+
+## 0.4.0 (2026-12-24): parked iai and the vault root
+
+- **Memory asleep.** When iai's daemon is unreachable, its MCP wrapper answers `memory_recall` from `iai-mcp bank-recall` (`_source: "bank-fallback"`, hits without `session_id`). The injector used to report `no_scored_vault_hits` ("no matching notes") for every question while iai hibernated. It now reports `status="asleep"` and tells the model to say memory is waking, not that the notes lack the answer.
+- **Supported wake, narrowly.** Only when iai's own `lifecycle_state.json` says `HIBERNATION` and no `.daemon.port` exists, the injector writes `wake.signal` and starts the vendor `iai-mcp-daemon` task. That is the same order iai's doctor uses (`_wake_parked_engine`). It applies to Windows only, with one request per 5 minutes. Timeouts, error envelopes and other states never trigger a start, matching the December rule against starting iai on generic status failures. The stock Windows wrapper writes the signal only at its own start and never runs the task, so a long-lived gateway otherwise stays without memory after iai parks.
+- **Vault root** defaults to `C:\Personal`, the same root as the DC-02 import since 2026-12-24. Hidden folders (`.obsidian`, `.trash`) are never used as evidence.
