@@ -19,11 +19,12 @@ import time
 import os
 import re
 import stat
+import subprocess
 import threading
 from pathlib import Path
 from typing import Any, Dict, Iterable
 
-PLUGIN_VERSION = "0.3.1"
+PLUGIN_VERSION = "0.4.0"
 IAI_MCP_SERVER = "iai-mcp"
 IAI_RECALL_TOOL = "memory_recall"
 
@@ -34,7 +35,21 @@ MAX_ERROR_DETAIL_CHARS = 160
 RETRIEVAL_TIMEOUT_SECONDS = 8
 MIN_RECALL_SCORE = 0.50  # provisional until live vault-only calibration passes
 VAULT_STUDY_SESSION_ID = "vault-study"
-DEFAULT_VAULT_ROOT = r"C:\Personal\Me"
+# Same root the DC-02 import reads (widened from C:\Personal\Me on 2026-12-24).
+DEFAULT_VAULT_ROOT = r"C:\Personal"
+
+# iai's MCP wrapper answers memory_recall from `iai-mcp bank-recall` when its
+# daemon is unreachable (_wrapper/index.js runBankFallback). Those hits carry no
+# session_id, so they can never be vault evidence: report memory as asleep.
+DEGRADED_RECALL_SOURCES = frozenset({"bank-fallback", "direct-store", "daemon-down-full"})
+# iai parks itself after a sleep cycle (lifecycle HIBERNATION, process exits).
+# On Windows the stock wrapper writes wake.signal only when it starts and never
+# starts the task, so a long-lived gateway stays without memory. Wake the
+# supported way (signal first, then the vendor task: doctor/_wake_parked_engine)
+# and only when iai's own state file confirms HIBERNATION.
+IAI_DAEMON_TASK = "iai-mcp-daemon"
+WAKE_COOLDOWN_SECONDS = 300
+_IS_WINDOWS = os.name == "nt"
 
 MAX_QUERY_CHARS = 2200
 MAX_FOLLOWUP_CONTEXT_CHARS = 1200
@@ -318,6 +333,77 @@ def _vault_hit_candidates(payload: Dict[str, Any]) -> tuple[list[Dict[str, Any]]
     return candidates, eligible_scores, top_vault_score
 
 
+def _degraded_recall_source(payload: Dict[str, Any]) -> str:
+    """Name iai's degraded recall path, or return "" for a daemon answer."""
+    source = str(payload.get("_source") or "").strip()
+    if source in DEGRADED_RECALL_SOURCES:
+        return source
+    hits = [hit for hit in (payload.get("hits") or []) if isinstance(hit, dict)]
+    if hits and not any("session_id" in hit for hit in hits):
+        return "hits_without_session"
+    return ""
+
+
+_WAKE_LOCK = threading.Lock()
+_LAST_WAKE_REQUEST = 0.0
+
+
+def _iai_store_root() -> Path:
+    return Path(os.environ.get("IAI_MCP_STORE") or (Path.home() / ".iai-mcp"))
+
+
+def _iai_lifecycle_state(root: Path) -> str:
+    try:
+        raw = json.loads((root / "lifecycle_state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    return str(raw.get("current_state") or "") if isinstance(raw, dict) else ""
+
+
+def _start_iai_task() -> None:
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    subprocess.Popen(
+        ["schtasks", "/Run", "/TN", IAI_DAEMON_TASK],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        creationflags=flags,
+        close_fds=True,
+    )
+
+
+def _request_iai_wake() -> str:
+    """Wake a hibernating iai the supported way; never on a generic failure."""
+    global _LAST_WAKE_REQUEST
+    if not _IS_WINDOWS:
+        return "wake_not_requested:not_windows"
+    root = _iai_store_root()
+    state = _iai_lifecycle_state(root)
+    if state != "HIBERNATION":
+        return f"wake_not_requested:lifecycle={state or 'unknown'}"
+    if (root / ".daemon.port").exists():
+        return "wake_not_requested:daemon_port_present"
+    with _WAKE_LOCK:
+        now = time.monotonic()
+        if _LAST_WAKE_REQUEST and now - _LAST_WAKE_REQUEST < WAKE_COOLDOWN_SECONDS:
+            return "wake_already_requested"
+        _LAST_WAKE_REQUEST = now
+    try:
+        signal = root / "wake.signal"
+        tmp = root / f"wake.signal.orion-{os.getpid()}.tmp"
+        tmp.write_text(
+            json.dumps({"requested_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                        "source": "orion-vault-recall-injector"}),
+            encoding="utf-8",
+        )
+        os.replace(tmp, signal)
+        _start_iai_task()
+    except Exception as exc:  # never break the turn over a wake attempt
+        logger.warning("orion-vault-recall: iai wake request failed: %s", type(exc).__name__)
+        return f"wake_failed:{type(exc).__name__}"
+    return "wake_requested"
+
+
 def _relevance_precheck(ctx: Any, cue: str) -> Dict[str, Any]:
     started = time.monotonic()
 
@@ -347,6 +433,13 @@ def _relevance_precheck(ctx: Any, cue: str) -> Dict[str, Any]:
     payload = _mcp_payload(envelope)
     if payload is None:
         return {"status": "unavailable", "error": f"iai_recall_invalid_response after {elapsed()}"}
+
+    degraded = _degraded_recall_source(payload)
+    if degraded:
+        return {
+            "status": "asleep",
+            "error": f"iai_memory_asleep:{degraded}; {_request_iai_wake()}",
+        }
 
     candidates, eligible_scores, top_vault_score = _vault_hit_candidates(payload)
     if not candidates:
@@ -392,6 +485,9 @@ def _safe_markdown_files(root: Path) -> list[tuple[Path, str]]:
         current = Path(dirpath)
         safe_dirs = []
         for name in dirnames:
+            if name.startswith("."):
+                # .obsidian settings, .trash deleted notes: never evidence.
+                continue
             child = current / name
             if _is_reparse_point(child):
                 continue
@@ -524,7 +620,21 @@ def _bounded_source_resolution(eligible_hits: Iterable[Dict[str, Any]]) -> Dict[
 
 
 def _status_context(status: str, detail: str = "") -> str:
-    if status == "no_relevant":
+    if status == "asleep":
+        waking = "wake_requested" in detail or "wake_already_requested" in detail
+        message = (
+            "Orion's memory service (iai) was not answering, so its note search "
+            "could not run for this turn. "
+            + (
+                "It is waking up: if the user asked about their notes, say so and "
+                "suggest asking again in about a minute. "
+                if waking
+                else "It was not woken automatically: if the user asked about their "
+                "notes, say memory is offline and may need restarting. "
+            )
+            + "Do not say the notes lack the information."
+        )
+    elif status == "no_relevant":
         message = (
             "The automatic Orion vault check found no sufficiently relevant "
             "current note evidence to include for this turn. This does not prove "
@@ -692,6 +802,10 @@ def _pre_llm_call_handler(ctx: Any):
             )
         status_needed = _needs_vault_status(text)
         precheck = _relevance_precheck(ctx, cue)
+        if precheck.get("status") == "asleep":
+            if not status_needed:
+                return None
+            return {"context": _status_context("asleep", str(precheck.get("error") or ""))}
         if precheck.get("status") == "unavailable":
             if not status_needed:
                 return None
