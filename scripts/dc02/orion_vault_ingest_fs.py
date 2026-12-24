@@ -198,6 +198,11 @@ def scan_markdown_vault(
         current = Path(dirpath)
         safe_dirs: list[str] = []
         for name in sorted(dirnames, key=lambda value: (value.casefold(), value)):
+            # Hidden folders are never notes: Obsidian keeps settings in
+            # .obsidian and deleted notes in .trash, and tools add .git etc.
+            # Importing .trash would bring deleted notes back into memory.
+            if name.startswith("."):
+                continue
             child = current / name
             validate_source_name(child.relative_to(root_real).as_posix() + "/x.md")
             if _is_reparse_point(child):

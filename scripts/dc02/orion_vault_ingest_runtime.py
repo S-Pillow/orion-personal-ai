@@ -5,6 +5,7 @@ import importlib.metadata
 import inspect
 import os
 from dataclasses import asdict
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
@@ -21,6 +22,7 @@ from orion_vault_ingest_model import (
     SyncPlan,
     canonical_path,
 )
+from orion_vault_ingest_protect import NoteProtection, iai_pin, iai_records_for_tag
 
 
 def _report_count(report: Mapping[str, Any], key: str, rel: str) -> int:
@@ -59,13 +61,23 @@ def _is_native_study(fn: Any) -> bool:
     return getattr(fn, "__module__", "") == "iai_mcp.study" and getattr(fn, "__name__", "") == "study_document"
 
 
-def apply_plan(store: Any, staged: Mapping[str, Path], plan: SyncPlan, study_document: Callable[..., Mapping[str, Any]]) -> dict[str, Any]:
+def apply_plan(
+    store: Any,
+    staged: Mapping[str, Path],
+    plan: SyncPlan,
+    study_document: Callable[..., Mapping[str, Any]],
+    protection: NoteProtection | None = None,
+) -> dict[str, Any]:
     reports: dict[str, Any] = {"studied": {}, "faded": {}}
+    if protection is not None:
+        reports["protected"] = {}
     native = _is_native_study(study_document)
     for rel in plan.new + plan.changed:
         path = staged.get(rel)
         if path is None:
             raise AdapterError(f"staged_source_missing:{rel}")
+        since = datetime.now(timezone.utc)
+        released = protection.release(store, rel) if protection is not None else 0
         try:
             report = study_document(store, path=path, source_name=rel, session_id=SESSION_ID, critic=None)
         except Exception as exc:
@@ -74,7 +86,14 @@ def apply_plan(store: Any, staged: Mapping[str, Path], plan: SyncPlan, study_doc
             raise AdapterError(f"study_invalid_report:{rel}")
         validate_study_report(rel, report, native=native)
         reports["studied"][rel] = dict(report)
+        if protection is not None:
+            outcome = protection.protect(store, rel, since, report)
+            reports["protected"][rel] = {"released": released, **outcome}
     for rel in plan.deleted:
+        # A deleted note's records must be unpinned first, or iai's fade
+        # (a supersede of every chunk) skips them and they live forever.
+        if protection is not None:
+            protection.release(store, rel)
         try:
             report = study_document(store, text="", source_name=rel, session_id=SESSION_ID, critic=None)
         except Exception as exc:
@@ -97,6 +116,7 @@ def load_iai_runtime(expected_version: str = EXPECTED_IAI_VERSION) -> IaiRuntime
         from iai_mcp.hippo import AccessMode
         from iai_mcp.store import MemoryStore
         from iai_mcp.study import _doc_tag, study_document
+        from iai_mcp.brainview import BrainView
     except Exception as exc:
         raise AdapterError(f"iai_import_failed:{type(exc).__name__}") from exc
     try:
@@ -108,6 +128,8 @@ def load_iai_runtime(expected_version: str = EXPECTED_IAI_VERSION) -> IaiRuntime
         raise AdapterError("iai_doc_tag_signature_mismatch")
     if not {"store", "path", "text", "source_name", "session_id", "critic"}.issubset(params):
         raise AdapterError("iai_study_signature_mismatch")
+    if not callable(getattr(BrainView, "pin_direct", None)):
+        raise AdapterError("iai_pin_unavailable")
 
     def open_store(root: Path):
         # Hippo's lower-level resolver gives IAI_MCP_STORE precedence over an
@@ -132,6 +154,11 @@ def load_iai_runtime(expected_version: str = EXPECTED_IAI_VERSION) -> IaiRuntime
         doc_tag=_doc_tag,
         study_document=study_document,
         open_store=open_store,
+        note_protection=NoteProtection(
+            doc_tag=_doc_tag,
+            records_for_tag=iai_records_for_tag,
+            pin=iai_pin,
+        ),
     )
 
 
