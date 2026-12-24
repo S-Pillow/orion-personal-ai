@@ -10,6 +10,8 @@ This document names no notes and quotes no note content. Evidence is counts, dat
 2. **The vault has not been imported since Oct 28**, so newer notes never reached iai (796 notes in the vault vs 249 imported).
 3. **When iai is hibernating, Orion's recall gets a stripped-down fallback answer** and reports "no notes" instead of waking iai or saying memory is asleep.
 
+**Update 2026-12-24: notes restored.** #105 (pinning) and #106 (skip hidden folders) are merged. The fresh re-import ran with the root widened to `C:\Personal`: 316 notes, 3,616 chunks (3,549 new, 67 matched existing text), every chunk pinned (3,558 + 58 already pinned), 1,093/1,093 recall self-tests passed. Store grew from 232 to 3,796 records. A note erased in December is recalled again in Orion's chat. The earlier '796 notes' count included a ~500-file third-party repository copy, since removed from the vault; the real note count is 316. Upstream report: CodeAbra/iai-personal-memory-engine#202.
+
 Separately, Obsidian opened to its vault picker on 2026-12-21. Its settings are intact, and the cause is not yet known.
 
 ---
@@ -100,9 +102,9 @@ Obsidian's vault root is `C:\Personal`; the DC-02 import reads only `C:\Personal
 
 Steps that write to the PC are marked **[approval]**.
 
-1. **Merge #105.**
-2. **Fresh full re-import. [approval]** Procedure: `docs/hermes/iai-erasure-vault-notes-2026-12-23.md` §5. Stop Orion and iai, set aside the DC-02 state **and** owner files, run a plan, then `--apply --expected-files N`, then wake iai. Decide the import root first (2d).
-3. **Verify** with `scripts/iai/report_store_erasure.py` on a store copy: imported notes represented ≈ vault count, all imported records pinned, 0 tombstoned. Then check recall of a note that had been erased.
+1. ~~Merge #105~~ (done; #106 too).
+2. ~~Fresh full re-import~~ (done 2026-12-24). **[approval]** Procedure: `docs/hermes/iai-erasure-vault-notes-2026-12-23.md` §5. Stop Orion and iai, set aside the DC-02 state **and** owner files, run a plan, then `--apply --expected-files N`, then wake iai. Decide the import root first (2d).
+3. **Optional verify** with `scripts/iai/report_store_erasure.py` on a store copy: imported notes represented ≈ vault count, all imported records pinned, 0 tombstoned. Then check recall of a note that had been erased.
 4. **Finish #103** with the hibernation handling above.
 5. **Automatic sync:** a scheduled incremental DC-02 run so new notes reach iai.
 6. **Report upstream to iai.** The issue text uses synthetic reproduction and aggregate counts only.
