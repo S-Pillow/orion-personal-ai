@@ -258,7 +258,7 @@ class DC02DirectInjectionTests(unittest.TestCase):
 
         old = plugin._resolve_current_vault_sources
         def slow_resolver(hits):
-            time.sleep(0.04)
+            time.sleep(0.5)
             return {"status": "retrieved", "sources": []}
         plugin._resolve_current_vault_sources = slow_resolver
         self.addCleanup(setattr, plugin, "_resolve_current_vault_sources", old)
@@ -268,10 +268,11 @@ class DC02DirectInjectionTests(unittest.TestCase):
         started = time.monotonic()
         result = hook(user_message="What did I write about sync?", conversation_history=[])
         elapsed = time.monotonic() - started
-        self.assertLess(elapsed, 0.03)
+        # Windows timers tick at ~15 ms; the point is not waiting the full 0.5 s.
+        self.assertLess(elapsed, 0.25)
         self.assertIn('status="unavailable"', result["context"])
         self.assertIn("retrieval_timeout", result["context"])
-        time.sleep(0.05)
+        time.sleep(0.55)
 
 
 if __name__ == "__main__":
