@@ -200,3 +200,5 @@ The first real full-vault bootstrap remains separately authorized, is **MODERATE
 iai 3.3.0's sleep-cycle erasure agent deletes imported notes that go unrecalled for 30 days. Studied notes are back-dated to the file's mtime, and the stored centrality the gate relies on is never populated. Evidence and reproduction: [`docs/hermes/iai-erasure-vault-notes-2026-12-23.md`](../hermes/iai-erasure-vault-notes-2026-12-23.md).
 
 The apply step therefore pins each studied note's current records with iai's own pin (`BrainView.pin_direct`), the documented exemption from fading. Before a note is re-studied or faded, its exclusively owned records are unpinned, so iai's supersede pass can still retire stale chunks and deleted notes. Pin failures abort before the checkpoint commits. `load_iai_runtime` refuses an iai without the pin operation (`iai_pin_unavailable`). The apply report includes `reports.protected`.
+
+Hidden folders (any directory whose name starts with `.`) are skipped during the vault scan. Obsidian keeps settings in `.obsidian` and deleted notes in `.trash`, and importing `.trash` would put deleted notes back into memory.

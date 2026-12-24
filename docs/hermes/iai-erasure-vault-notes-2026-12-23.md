@@ -81,7 +81,7 @@ The DC-02 state file still lists 249 notes as done, so a normal run would skip t
 6. Wake iai (`wake.signal`, then `schtasks /Run /TN iai-mcp-daemon`) and start Orion.
 7. Verify with `scripts/iai/report_store_erasure.py` (read-only, refuses the live store) against a fresh copy: imported notes represented ≈ the vault count, every imported record pinned, 0 tombstoned. Then check recall of a note that had been erased.
 
-Open decision before step 4: whether the import root stays `C:\Personal\Me` (the default) or widens to cover the vault's other folders.
+Decided 2026-12-23: the import root widens to the whole Obsidian vault, `C:\Personal` (pass `--vault-root C:\Personal`). Hidden folders such as `.obsidian` and `.trash` (Obsidian's deleted notes) are skipped by the scanner. Source names then start with the folder (`Me/...`), so every note is imported under a new `doc:` tag. The 9 surviving records are matched by content and pick up the new tag.
 
 ## 6. Upstream
 
