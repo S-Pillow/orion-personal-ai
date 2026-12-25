@@ -128,12 +128,13 @@ class WindowsBehaviourTests(unittest.TestCase):
         for expected in ("NOFILES=False", "UP=True", "DOWN=False"):
             self.assertIn(expected, out)
 
-    def test_wake_writes_the_signal_before_the_vendor_start(self):
+    def test_signal_is_written_before_a_start_that_fails(self):
         fake = self.base / "scripts"
         fake.mkdir()
         out = self.ps(f"""
             $script:IaiScriptsRoot = '{fake}'
-            Copy-Item "$env:SystemRoot\\System32\\where.exe" '{fake / 'iai-mcp.exe'}'
+            # findstr treats "start" as a missing file here, so it always fails.
+            Copy-Item "$env:SystemRoot\\System32\\findstr.exe" '{fake / 'iai-mcp.exe'}'
             try {{ Request-OrionIaiWake }} catch {{ Write-Host "START=$($_.Exception.Message)" }}
             $signal = Get-Content (Join-Path $script:IaiStoreRoot 'wake.signal') -Raw | ConvertFrom-Json
             Write-Host "SOURCE=$($signal.source)"
