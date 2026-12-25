@@ -9,6 +9,7 @@ $ErrorActionPreference = "Stop"
 $sourceStart = Join-Path $PSScriptRoot "Start-Orion.ps1"
 $sourceStop = Join-Path $PSScriptRoot "Stop-Orion.ps1"
 $sourceHudHelper = Join-Path $PSScriptRoot "Hud-Operator.ps1"
+$sourceIaiHelper = Join-Path $PSScriptRoot "Iai-Operator.ps1"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $sourceHudRoot = Join-Path $repoRoot "hud"
 $sourceHudBridge = Join-Path $sourceHudRoot "orion_hud_bridge.py"
@@ -20,6 +21,7 @@ foreach ($requiredPath in @(
     $sourceStart,
     $sourceStop,
     $sourceHudHelper,
+    $sourceIaiHelper,
     $sourceHudBridge,
     $sourceVoiceBridge,
     (Join-Path $sourceHudStatic "phase4-voice.js"),
@@ -50,6 +52,7 @@ $hudProjectionDest = Join-Path $hudInstallRoot "action_projection.py"
 Copy-Item -LiteralPath $sourceStart -Destination $startDest -Force
 Copy-Item -LiteralPath $sourceStop -Destination $stopDest -Force
 Copy-Item -LiteralPath $sourceHudHelper -Destination $hudHelperDest -Force
+Copy-Item -LiteralPath $sourceIaiHelper -Destination $InstallDirectory -Force
 Copy-Item -LiteralPath $sourceHudBridge -Destination $hudBridgeDest -Force
 Copy-Item -LiteralPath $sourceVoiceBridge -Destination $hudInstallRoot -Force
 Copy-Item -LiteralPath $sourceHudProjection -Destination $hudProjectionDest -Force
@@ -67,7 +70,7 @@ $startShortcut = $shell.CreateShortcut($startShortcutPath)
 $startShortcut.TargetPath = $powershell
 $startShortcut.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$startDest`" -PauseOnFailure"
 $startShortcut.WorkingDirectory = $InstallDirectory
-$startShortcut.Description = "Start Orion (local model, Hermes COMPANION, then accepted HUD)"
+$startShortcut.Description = "Start Orion (local model, iai memory, Hermes COMPANION, then accepted HUD and iai Brain)"
 $startShortcut.IconLocation = "$powershell,0"
 $startShortcut.Save()
 
@@ -84,6 +87,7 @@ Write-Host "Installed Orion operator controls:"
 Write-Host "  $startDest"
 Write-Host "  $stopDest"
 Write-Host "  $hudHelperDest"
+Write-Host "  $(Join-Path $InstallDirectory 'Iai-Operator.ps1')"
 Write-Host ""
 Write-Host "Installed Orion HUD runtime:"
 Write-Host "  $hudInstallRoot"

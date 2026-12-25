@@ -7,13 +7,14 @@ These scripts implement the accepted manual-off operator lifecycle under Orion M
 - `Start-Orion.ps1` checks Ollama, reuses the shared host or starts the registered `Hermes_Gateway` task on demand, and unparks COMPANION if needed. It verifies the host listener and `/p/companion/health` before opening the loopback HUD. The bridge uses only the COMPANION key on prefixed routes.
 - `Stop-Orion.ps1` stops the matching Orion-started host when idle and serving only the expected profiles. On a pre-existing host it requests a COMPANION park. It verifies the COMPANION endpoint goes down and cleans up only owned HUD and Ollama processes. iai remains under its own lifecycle.
 - `Hud-Operator.ps1` — shared operator-only HUD process helper. It verifies the Orion HUD identity on `127.0.0.1:8765`, starts the installed bridge when needed, records exact process identity for owned HUD instances, opens the verified HUD URL, and permits Stop Orion to terminate only the recorded still-matching owned bridge process.
+- `Iai-Operator.ps1` wakes iai for Start Orion and starts or stops the iai Brain dashboard.
 - `Install-Orion-Desktop-Shortcuts.ps1` — installs the one-shot scripts, HUD helper, and accepted HUD runtime under `%LOCALAPPDATA%\Orion`, then creates `Start Orion` / `Stop Orion` desktop shortcuts using `-ExecutionPolicy Bypass` for the launcher process only.
 
 ## Current lifecycle behavior
 
 For a local check without opening a browser, run `pwsh -NoProfile -File .\Start-Orion.ps1 -NoBrowser` from the installed operator directory. This still runs the normal health, ownership and HUD launch checks. The default continues to open the HUD. Use `pwsh -NoProfile -File .\Stop-Orion.ps1` to stop. Keep the current execution policy.
 
-The shared-host path expects the reviewed Windows installation under `%LOCALAPPDATA%\hermes`, one WScript task action and the vendor launcher. It compares the loopback listener, host PID, interpreter, command and parent launcher, storing process creation times with the PID. The launcher never claims a host it found running without a matching session. Resolve a changed task or ambiguous identity before retrying. Neither HTTP health nor a successful Start proves memory availability.
+The shared-host path expects the reviewed Windows installation under `%LOCALAPPDATA%\hermes`, one WScript task action and the vendor launcher. It compares the loopback listener, host PID, interpreter, command and parent launcher, storing process creation times with the PID. The launcher never claims a host it found running without a matching session. Resolve a changed task or ambiguous identity before retrying. HTTP health does not prove memory availability; Start Orion reports iai separately.
 
 - Orion remains manual-off by default. These controls do not install login persistence or create an Orion lifecycle supervisor.
 - Local loopback health checks bypass configured HTTP proxies explicitly. This prevents host proxy settings from turning a healthy `127.0.0.1` Ollama, Hermes, or HUD endpoint into a false failure.
@@ -35,13 +36,16 @@ The shared-host path expects the reviewed Windows installation under `%LOCALAPPD
 - After the parent exits, valid descendants are given time to terminate naturally. A surviving descendant is revalidated immediately before termination and is stopped through its verified process handle only when PID, name, executable path, and creation identity still match the persisted pre-stop snapshot. Process-query failures fail Stop instead of being treated as proof of exit.
 - `Start-Orion.ps1` refuses to start a new Orion session while persisted Ollama descendant cleanup is pending. The operator must run Stop Orion again so the retained identities can be reconciled safely instead of overwriting them.
 - `launcher-session.json` is removed only after COMPANION is down, any Orion-owned HUD bridge is handled, the Orion-owned Ollama parent is handled, and all persisted/fresh identity-matched Ollama descendants are confirmed gone.
-- The scripts do not directly start or stop `iai-mcp-daemon`; iai demand-wake, idle, and HIBERNATION behavior remain iai/Hermes-owned.
+- **iai memory (owner decision, 2026-12-24).** Start Orion checks iai with iai's own authenticated status command. If iai is not answering and its task is not already running, Start writes `wake.signal` and runs `iai-mcp daemon start` once, then waits up to 60 seconds. This also recovers iai after a crash. It replaces the earlier rule that the launcher never starts iai. Sign-in behaviour is unchanged, iai still parks itself, and Stop Orion never stops it.
+- **iai Brain (owner decision, 2026-12-24).** Start Orion starts iai Brain on 127.0.0.1:4477 without opening a page. It records the serving process, and Stop Orion closes only that process. A Brain that was already running is reused and left alone. iai Brain shows decrypted memories to any program on this PC while it runs.
+- An iai or iai Brain failure is printed and does not stop Orion from opening.
 - The desktop shortcuts pass `-PauseOnFailure`, so a failed Start or Stop keeps its window open until Enter is pressed. Successful runs and direct script runs without the switch close as before.
 
 ## Troubleshooting
 
 - **"Cannot verify shared Hermes listener ownership: ... was not started by the Hermes_Gateway scheduled task"**. The shared gateway was started outside the task, for example by `hermes gateway start` or `hermes gateway restart`, and Start Orion will not adopt it. Run `hermes -p default gateway stop`, confirm port 8642 is free, then run Start Orion, which starts the gateway through the task. To restart the gateway deliberately, follow the controlled procedure in `docs/hermes/mem-utf8-windows-resume-2026-12-15.md` section 3 instead of `gateway restart`.
-- **Open Native iai Brain does nothing**. iai Brain is a separate dashboard that Orion does not start. Run `iai brain` in a terminal to serve it on 127.0.0.1:4477. It can capture memories and hint records for forgetting, so close it when finished.
+- **Open Native iai Brain does nothing**. Run Start Orion again and read its `iai Brain` line. The usual cause is another program on port 4477. Logs are `iai-brain-*.stderr.log` under `%LOCALAPPDATA%\Orion\operator\logs`.
+- **iai memory: NOT READY**. Orion works but cannot search notes. Run Start Orion again. If it repeats, check `C:\Users\<you>\.iai-mcp\logs\task-stderr.log`.
 
 ## ROCm 7.1 correction evidence
 
