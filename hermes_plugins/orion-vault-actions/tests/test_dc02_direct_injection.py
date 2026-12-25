@@ -126,7 +126,7 @@ class DC02DirectInjectionTests(unittest.TestCase):
 
     def test_low_score_vault_hit_reports_no_relevant(self):
         surface = "Backup strategy and restore checks " * 4
-        self.note("Backups.md", surface)
+        self.note("Restore Drill.md", surface)
         _, hook = self.hook([recall(vault_hit("r1", 0.31, surface))])
         result = hook(
             user_message="What did I write about backups?",
