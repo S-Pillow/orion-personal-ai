@@ -20,6 +20,7 @@ $stateRoot = Join-Path $env:LOCALAPPDATA "Orion\operator"
 $statePath = Join-Path $stateRoot "launcher-session.json"
 $hermesHealthUri = "http://127.0.0.1:8642/p/companion/health"
 $hudHelperPath = Join-Path $PSScriptRoot "Hud-Operator.ps1"
+$iaiHelperPath = Join-Path $PSScriptRoot "Iai-Operator.ps1"
 $utf8NoBom = [Text.UTF8Encoding]::new($false)
 
 function Test-DirectHttpEndpoint {
@@ -390,6 +391,10 @@ try {
         throw "Installed Orion HUD operator helper is missing: $hudHelperPath"
     }
     . $hudHelperPath
+    if (-not (Test-Path -LiteralPath $iaiHelperPath)) {
+        throw "Installed Orion iai operator helper is missing: $iaiHelperPath"
+    }
+    . $iaiHelperPath
 
     $hermesCommand = Get-Command "hermes" -CommandType Application -ErrorAction SilentlyContinue
     if ($null -eq $hermesCommand) {
@@ -433,6 +438,7 @@ try {
     }
     $null = Get-OrionGatewayTask
     Stop-OrionOwnedHudBridge -SessionState $sessionState
+    Stop-OrionOwnedBrain -SessionState $sessionState
 
     if ($null -eq $sessionState) {
         Write-Host "Ollama: not owned by this Orion launcher session; leaving it alone"

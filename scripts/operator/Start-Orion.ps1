@@ -3,6 +3,7 @@ param(
     [int]$HermesHealthTimeoutSeconds = 90,
     [int]$OllamaHealthTimeoutSeconds = 60,
     [int]$HudHealthTimeoutSeconds = 15,
+    [int]$IaiWakeTimeoutSeconds = 60,
     [switch]$NoBrowser,
     [switch]$PauseOnFailure
 )
@@ -25,6 +26,7 @@ $logRoot = Join-Path $stateRoot "logs"
 $orionRoot = Split-Path -Parent $PSScriptRoot
 $hudRoot = Join-Path $orionRoot "hud"
 $hudHelperPath = Join-Path $PSScriptRoot "Hud-Operator.ps1"
+$iaiHelperPath = Join-Path $PSScriptRoot "Iai-Operator.ps1"
 $utf8NoBom = [Text.UTF8Encoding]::new($false)
 $ollamaLaunchLibrary = "rocm_v7_1"
 
@@ -134,6 +136,10 @@ try {
         throw "Installed Orion HUD operator helper is missing: $hudHelperPath"
     }
     . $hudHelperPath
+    if (-not (Test-Path -LiteralPath $iaiHelperPath)) {
+        throw "Installed Orion iai operator helper is missing: $iaiHelperPath"
+    }
+    . $iaiHelperPath
 
     $priorState = Read-OrionSessionState
     if ($null -ne $priorState -and
@@ -237,6 +243,9 @@ try {
         Write-Host "Ollama: ready ($ollamaLibraryUsed)"
     }
 
+    # Wake iai before Hermes so the first conversation already has memory.
+    $iaiReady = Start-OrionIai -TimeoutSeconds $IaiWakeTimeoutSeconds
+
     $hermesCommand = Get-Command "hermes" -CommandType Application -ErrorAction SilentlyContinue
     if ($null -eq $hermesCommand) {
         throw "Hermes executable was not found on PATH."
@@ -278,6 +287,16 @@ try {
         hudCreationDate = $null
         hudBridgePath = $null
         hudUrl = $script:OrionHudUrl
+        brainStartedByOrion = $false
+        brainPid = $null
+        brainProcessName = $null
+        brainExecutablePath = $null
+        brainCreationDate = $null
+    }
+    if (Test-OrionBrainOwned -SessionState $priorState) {
+        foreach ($name in @($state.Keys | Where-Object { $_ -like "brain*" })) {
+            $state[$name] = $priorState.$name
+        }
     }
 
     if ($priorHudOwned) {
@@ -378,6 +397,23 @@ try {
         exit 1
     }
 
+    # iai Brain is optional: a failure is reported and Orion stays open.
+    $brainReady = $false
+    $brain = $null
+    try {
+        $brain = Start-OrionBrain -LogRoot $logRoot -PriorState $priorState
+        foreach ($name in $brain.Keys) { $state[$name] = $brain[$name] }
+        Write-OrionSessionState -State $state
+        $brainReady = $true
+    }
+    catch {
+        Write-Host "iai Brain: NOT STARTED - $($_.Exception.Message)"
+        if ($null -ne $brain) {
+            # Started but not recorded: Stop Orion could not find it later.
+            try { Stop-OrionOwnedBrain -SessionState ([PSCustomObject]$brain) } catch {}
+        }
+    }
+
     Write-Host ""
     Write-Host "ORION READY"
     Write-Host "Ollama API: healthy"
@@ -392,7 +428,18 @@ try {
     else {
         Write-Host "HUD bridge ownership: pre-existing / unclaimed"
     }
-    Write-Host "iai: independently managed, wake not verified by this launcher"
+    if ($iaiReady) {
+        Write-Host "iai memory: awake"
+    }
+    else {
+        Write-Host "iai memory: NOT READY. Orion is open, but it cannot search your notes until iai is running."
+    }
+    if ($brainReady) {
+        Write-Host "iai Brain: http://127.0.0.1:$($script:OrionBrainPort)/"
+    }
+    else {
+        Write-Host "iai Brain: not available"
+    }
     exit 0
 }
 catch {

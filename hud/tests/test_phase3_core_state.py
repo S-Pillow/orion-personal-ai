@@ -150,7 +150,7 @@ class Phase3CoreStateContractTests(unittest.TestCase):
             INDEX,
         )
         self.assertIn(
-            "Link only // Orion does not start or supervise iai Brain.",
+            "Link only // the HUD does not start or supervise iai Brain.",
             INDEX,
         )
         self.assertNotIn(
