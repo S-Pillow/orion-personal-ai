@@ -12,6 +12,7 @@ $script:IaiScriptsRoot = Join-Path $env:LOCALAPPDATA "hermes\profiles\companion\
 $script:IaiStoreRoot = Join-Path $env:USERPROFILE ".iai-mcp"
 $script:IaiTaskName = "iai-mcp-daemon"
 $script:OrionBrainPort = 4477
+$script:OrionNotesImport = Join-Path (Split-Path -Parent $PSScriptRoot) "dc02\orion_vault_start_import.py"
 $script:OrionBrainCommand = "-m iai_mcp.iai_cli brain"
 
 function Get-OrionIaiStatusText {
@@ -88,6 +89,55 @@ function Start-OrionIai {
     }
     catch {
         Write-Host "iai memory: NOT READY - $($_.Exception.Message)"
+        return $false
+    }
+}
+
+function Invoke-OrionNotesImport {
+    # Runs before Start wakes iai: the import needs the memory store to itself.
+    # iai's own stop is a forced kill on Windows, so a running iai is never
+    # stopped for this. Returns $true when nothing needs the owner's attention.
+    param(
+        [Parameter(Mandatory=$true)][string]$LogRoot,
+        [Parameter(Mandatory=$true)][bool]$CompanionRunning,
+        [string]$PythonPath = (Join-Path $script:IaiScriptsRoot "python.exe")
+    )
+
+    try {
+        if ($CompanionRunning) {
+            Write-Host "Notes import: skipped, Orion is already running"
+            return $true
+        }
+        if ((Get-OrionIaiTask).State -eq "Running" -or (Test-OrionIaiReady)) {
+            Write-Host "Notes import: skipped, iai is awake. New notes are imported at the next start with iai asleep."
+            return $true
+        }
+
+        Write-Host "Notes import: checking for new and changed notes. If there are any, this can take a few minutes; keep this window open."
+        $logPath = Join-Path $LogRoot ("notes-import-{0}.log" -f (Get-Date -Format "yyyyMMdd-HHmmss"))
+        $ErrorActionPreference = "Continue"
+        $lines = @(& $PythonPath $script:OrionNotesImport 2>$logPath)
+        $ErrorActionPreference = "Stop"
+        if ($lines.Count -eq 0) { throw "the importer gave no answer. Log: $logPath" }
+        $result = [string]$lines[-1] | ConvertFrom-Json
+        Add-Content -LiteralPath $logPath -Value ([string]$lines[-1])
+
+        $counts = "$($result.new) new, $($result.changed) edited, $($result.removed) removed"
+        switch ([string]$result.status) {
+            "current" { Write-Host "Notes import: already up to date"; return $true }
+            "imported" { Write-Host "Notes import: done in $($result.seconds) seconds ($counts)"; return $true }
+            "busy" { Write-Host "Notes import: iai's memory is in use. It will be tried again at the next start."; return $true }
+            "review" {
+                Write-Host "Notes import: NOT DONE. That is more change than usual ($counts), so nothing was imported."
+                Write-Host "If those numbers are right, run Stop Orion, wait until iai is asleep, then run:"
+                Write-Host "  & '$PythonPath' '$($script:OrionNotesImport)' --allow-large"
+                return $false
+            }
+            default { throw "$($result.error). Log: $logPath" }
+        }
+    }
+    catch {
+        Write-Host "Notes import: FAILED - $($_.Exception.Message)"
         return $false
     }
 }

@@ -39,7 +39,7 @@ class LauncherContractTests(unittest.TestCase):
 
     def test_iai_wakes_before_hermes_and_brain_starts_after_the_hud(self):
         order = [self.start.index(token) for token in (
-            "$iaiReady = Start-OrionIai", 'Get-Command "hermes"', "$hud = Start-OrionHudBridge",
+            "$notesOk = Invoke-OrionNotesImport", "$iaiReady = Start-OrionIai", 'Get-Command "hermes"', "$hud = Start-OrionHudBridge",
             "$brain = Start-OrionBrain", 'Write-Host "ORION READY"')]
         self.assertEqual(order, sorted(order))
 
@@ -52,6 +52,10 @@ class LauncherContractTests(unittest.TestCase):
     def test_installer_ships_the_helper(self):
         self.assertIn("$sourceIaiHelper,", self.installer)
         self.assertIn("Copy-Item -LiteralPath $sourceIaiHelper -Destination $InstallDirectory", self.installer)
+        self.assertIn('Copy-Item -Path (Join-Path $sourceNotesImport "*.py")', self.installer)
+
+    def test_the_notes_import_never_stops_iai(self):
+        self.assertNotIn("daemon stop", self.start + self.helper)
 
     def test_operator_scripts_are_ascii(self):
         # Windows PowerShell 5.1 misreads UTF-8 without a BOM.
@@ -143,6 +147,44 @@ class WindowsBehaviourTests(unittest.TestCase):
         self.assertIn("START=iai refused to start", out)
         self.assertIn("SOURCE=start-orion", out)
         self.assertIn("TMP=0", out)
+
+    # notes import ------------------------------------------------------------
+
+    def notes(self, reply: str, running="$false", state="Ready", ready="$false") -> str:
+        script = self.base / "fake_import.py"
+        script.write_text(f"import sys\nprint('noise', file=sys.stderr)\n{reply}\nsys.exit(1)\n")
+        return self.ps(f"""
+            $script:OrionNotesImport = '{script}'
+            function Get-OrionIaiTask {{ return [PSCustomObject]@{{ State = '{state}' }} }}
+            function Test-OrionIaiReady {{ return {ready} }}
+            $ok = Invoke-OrionNotesImport -LogRoot '{self.base / 'logs'}' -CompanionRunning {running} -PythonPath '{sys.executable}'
+            Write-Host "RESULT=$ok"
+        """)
+
+    def test_notes_import_results(self):
+        line = ("print('{{\"status\": \"{}\", \"new\": 2, \"changed\": 1, \"removed\": 0, "
+                "\"seconds\": 7, \"error\": \"sample_error\"}}')")
+        for status, message, ok in (("current", "already up to date", True),
+                                    ("imported", "done in 7 seconds (2 new, 1 edited, 0 removed)", True),
+                                    ("busy", "tried again at the next start", True),
+                                    ("review", "--allow-large", False), ("error", "FAILED - sample_error", False)):
+            with self.subTest(status=status):
+                out = self.notes(line.format(status))
+                self.assertIn(message, out)
+                self.assertIn(f"RESULT={ok}", out)
+        for broken in ("", "print('not json')"):
+            with self.subTest(reply=broken):
+                out = self.notes(broken)
+                self.assertIn("FAILED", out)
+                self.assertIn("RESULT=False", out)
+
+    def test_notes_import_waits_while_orion_or_iai_is_running(self):
+        for case in (dict(running="$true"), dict(state="Running"), dict(ready="$true")):
+            with self.subTest(case=case):
+                out = self.notes("raise SystemExit('must not run')", **case)
+                self.assertIn("skipped", out)
+                self.assertIn("RESULT=True", out)
+                self.assertNotIn("checking", out)
 
     # iai Brain ---------------------------------------------------------------
 

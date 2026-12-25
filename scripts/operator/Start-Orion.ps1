@@ -243,6 +243,10 @@ try {
         Write-Host "Ollama: ready ($ollamaLibraryUsed)"
     }
 
+    # Import new notes first, while iai is asleep and nothing uses its memory.
+    $notesOk = Invoke-OrionNotesImport -LogRoot $logRoot `
+        -CompanionRunning (Test-DirectHttpEndpoint -Uri $hermesHealthUri)
+
     # Wake iai before Hermes so the first conversation already has memory.
     $iaiReady = Start-OrionIai -TimeoutSeconds $IaiWakeTimeoutSeconds
 
@@ -439,6 +443,11 @@ try {
     }
     else {
         Write-Host "iai Brain: not available"
+    }
+    if (!$notesOk) {
+        # A successful start closes this window, which would hide the problem.
+        Write-Host "Notes import: NEEDS ATTENTION. See the message above. Orion may not know your latest notes."
+        Wait-OrionFailureAcknowledgement
     }
     exit 0
 }
