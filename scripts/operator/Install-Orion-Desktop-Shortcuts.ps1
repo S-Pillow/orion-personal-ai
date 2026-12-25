@@ -16,12 +16,15 @@ $sourceHudBridge = Join-Path $sourceHudRoot "orion_hud_bridge.py"
 $sourceVoiceBridge = Join-Path $sourceHudRoot "orion_phase4_voice_bridge.py"
 $sourceHudProjection = Join-Path $sourceHudRoot "action_projection.py"
 $sourceHudStatic = Join-Path $sourceHudRoot "static"
+$sourceNotesImport = Join-Path $repoRoot "scripts\dc02"
 
 foreach ($requiredPath in @(
     $sourceStart,
     $sourceStop,
     $sourceHudHelper,
     $sourceIaiHelper,
+    (Join-Path $sourceNotesImport "orion_vault_start_import.py"),
+    (Join-Path $sourceNotesImport "orion_vault_markdown_ingest.py"),
     $sourceHudBridge,
     $sourceVoiceBridge,
     (Join-Path $sourceHudStatic "phase4-voice.js"),
@@ -60,6 +63,9 @@ foreach ($module in @("reminder_adapter.py", "reminder_projection.py")) {
     Copy-Item -LiteralPath (Join-Path $sourceHudRoot $module) -Destination $hudInstallRoot -Force
 }
 Copy-Item -Path (Join-Path $sourceHudStatic "*") -Destination $hudStaticDest -Recurse -Force
+$notesImportDest = Join-Path $orionRoot "dc02"
+New-Item -ItemType Directory -Path $notesImportDest -Force | Out-Null
+Copy-Item -Path (Join-Path $sourceNotesImport "*.py") -Destination $notesImportDest -Force
 
 $desktop = [Environment]::GetFolderPath("Desktop")
 $powershell = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
@@ -91,6 +97,8 @@ Write-Host "  $(Join-Path $InstallDirectory 'Iai-Operator.ps1')"
 Write-Host ""
 Write-Host "Installed Orion HUD runtime:"
 Write-Host "  $hudInstallRoot"
+Write-Host "Installed notes import:"
+Write-Host "  $notesImportDest"
 Write-Host ""
 Write-Host "Desktop shortcuts:"
 Write-Host "  $startShortcutPath"
