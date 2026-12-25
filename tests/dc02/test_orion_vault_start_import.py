@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -33,17 +34,18 @@ class StartImportTests(unittest.TestCase):
                 raise reply
             print(json.dumps(reply, indent=2))
 
-        with mock.patch.object(auto.ingest, "main", main):
+        with mock.patch.object(auto.ingest, "main", main), \
+                mock.patch.object(auto, "_imported_vault", return_value="VAULT"):
             return auto.start_import(**kwargs)
 
     def test_nothing_to_do_never_applies(self):
         self.assertEqual(self.run_import(planned())["status"], "current")
-        self.assertEqual(self.calls, [["--json"]])
+        self.assertEqual(self.calls, [["--json", "--vault-root", "VAULT"]])
 
     def test_small_changes_apply_against_the_checked_file_count(self):
         result = self.run_import(planned(2, 1, 1), APPLIED)
         self.assertEqual([result[k] for k in ("status", "new", "changed", "removed")], ["imported", 2, 1, 1])
-        self.assertEqual(self.calls[1], ["--json", "--apply", "--expected-files", "9"])
+        self.assertEqual(self.calls[1], ["--json", "--vault-root", "VAULT", "--apply", "--expected-files", "9"])
 
     def test_an_interrupted_import_is_finished(self):
         self.assertEqual(self.run_import(planned(pending="active"), APPLIED)["status"], "imported")
@@ -64,9 +66,21 @@ class StartImportTests(unittest.TestCase):
             self.assertEqual(result["status"], "error")
             self.assertTrue(result["error"])
 
+    def test_uses_the_folder_of_the_last_import_not_a_default(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.dict("os.environ", {"IAI_MCP_STORE": tmp, "ORION_VAULT_ROOT": "elsewhere"}):
+            self.assertIn("first import by hand", auto.start_import()["error"])
+            state = Path(tmp) / "orion" / "vault-markdown-ingest-state.json"
+            state.parent.mkdir()
+            state.write_text(json.dumps({"vault_root": "the-imported-folder"}))
+            self.assertEqual(auto._imported_vault(), "the-imported-folder")
+            state.write_text("{}")
+            self.assertEqual(auto.start_import()["status"], "error")
+
     def test_output_is_one_line_without_note_names(self):
         out = io.StringIO()
         with mock.patch.object(auto.ingest, "main", lambda argv: print(json.dumps(planned(41)))), \
+                mock.patch.object(auto, "_imported_vault", return_value="VAULT"), \
                 contextlib.redirect_stdout(out):
             self.assertEqual(auto.main([]), 1)
         self.assertEqual(len(out.getvalue().splitlines()), 1)

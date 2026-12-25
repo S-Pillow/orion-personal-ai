@@ -23,6 +23,22 @@ MAX_STUDIED = 40  # new and edited notes, a few seconds each
 MAX_REMOVED = 10
 
 
+def _imported_vault() -> str:
+    """The folder the last import covered.
+
+    The importer's own default is a narrower folder than the owner's, and a
+    launcher must not decide which folder Orion remembers.
+    """
+    state = ingest.core.metadata_paths(ingest.core.parse_args([]).store_root.expanduser()).state
+    try:
+        root = json.loads(state.read_text(encoding="utf-8"))["vault_root"]
+    except FileNotFoundError:
+        raise RuntimeError("no notes have been imported yet; run the first import by hand") from None
+    if not isinstance(root, str) or not root:
+        raise RuntimeError("the import record names no vault folder")
+    return root
+
+
 def _run(argv: list[str]) -> dict:
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
@@ -34,7 +50,8 @@ def start_import(allow_large: bool = False) -> dict:
     started = time.monotonic()
     result = {"status": "error", "new": 0, "changed": 0, "removed": 0, "seconds": 0, "error": ""}
     try:
-        plan = _run([])
+        vault = ["--vault-root", _imported_vault()]
+        plan = _run(vault)
         if plan["status"] == "planned":
             counts = {name: len(plan["plan"][key]) for name, key in
                       (("new", "new"), ("changed", "changed"), ("removed", "deleted"))}
@@ -47,7 +64,7 @@ def start_import(allow_large: bool = False) -> dict:
                 result["status"] = "review"
                 return result
             # The apply must see the vault that was just checked.
-            plan = _run(["--apply", "--expected-files", str(plan["file_count"])])
+            plan = _run([*vault, "--apply", "--expected-files", str(plan["file_count"])])
         if plan["status"] == "applied":
             result["status"] = "imported"
         else:
