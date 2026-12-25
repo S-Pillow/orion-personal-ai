@@ -21,10 +21,10 @@ import re
 import stat
 import subprocess
 import threading
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Dict, Iterable
 
-PLUGIN_VERSION = "0.4.0"
+PLUGIN_VERSION = "0.5.0"
 IAI_MCP_SERVER = "iai-mcp"
 IAI_RECALL_TOOL = "memory_recall"
 
@@ -33,6 +33,7 @@ IAI_RECALL_TOOL = "memory_recall"
 PRECHECK_TIMEOUT_SECONDS = 6
 MAX_ERROR_DETAIL_CHARS = 160
 RETRIEVAL_TIMEOUT_SECONDS = 8
+TITLE_TIMEOUT_SECONDS = 3
 MIN_RECALL_SCORE = 0.50  # provisional until live vault-only calibration passes
 VAULT_STUDY_SESSION_ID = "vault-study"
 # Same root the DC-02 import reads (widened from C:\Personal\Me on 2026-12-24).
@@ -43,8 +44,8 @@ DEFAULT_VAULT_ROOT = r"C:\Personal"
 # session_id, so they can never be vault evidence: report memory as asleep.
 DEGRADED_RECALL_SOURCES = frozenset({"bank-fallback", "direct-store", "daemon-down-full"})
 # iai parks itself after a sleep cycle (lifecycle HIBERNATION, process exits).
-# On Windows the stock wrapper writes wake.signal only when it starts and never
-# starts the task, so a long-lived gateway stays without memory. Wake the
+# Its wrapper attempts recovery once, shortly after it starts, so a long-lived
+# gateway stays without memory once iai parks later. Wake it the
 # supported way (signal first, then the vendor task: doctor/_wake_parked_engine)
 # and only when iai's own state file confirms HIBERNATION.
 IAI_DAEMON_TASK = "iai-mcp-daemon"
@@ -113,6 +114,10 @@ _VAULT_EVIDENCE_QUERY_RE = re.compile(
     r"\b(?:my|our)\s+(?:notes?|vault|documents?|writings?)\b"
     r"|\bwhat\s+(?:did|have)\s+i\s+(?:write|wrote|note|record|decide|say)\b"
     r"|\bwhat\s+do\s+my\s+notes?\s+say\b"
+    # Asking what Orion knows is asking about the notes too. Without this a
+    # failed search looked like a topic nobody had written about.
+    r"|\b(?:do|did)\s+you\s+(?:know|remember|recall)\b.{0,40}\b(?:about|on)\b"
+    r"|\btell\s+me\s+(?:more\s+)?about\b"
     r")"
 )
 
@@ -595,6 +600,70 @@ def _resolve_current_vault_sources(eligible_hits: Iterable[Dict[str, Any]]) -> D
     }
 
 
+def _title_words(text: str) -> list[str]:
+    return re.findall(r"[^\W_]+", text.casefold())
+
+
+def _note_title(source: Dict[str, Any]) -> str:
+    return PurePosixPath(str(source.get("source_relative_path") or "")).stem
+
+
+def _title_sources(question: str, about_notes: bool) -> list[Dict[str, Any]]:
+    """Notes whose title appears word for word in the question.
+
+    iai indexes note text, not file names, so a note that never repeats its own
+    title cannot be found by it. A one-word title ("Test") counts only when the
+    question asks about notes or knowledge.
+    """
+    asked = _title_words(question)
+    found: list[tuple[int, int, str, Path]] = []
+    for path, relative in _safe_markdown_files(_vault_root()):
+        title = _title_words(path.stem)
+        while len(title) > 1 and title[0] in ("a", "an", "the"):
+            title = title[1:]
+        if not _content_words(" ".join(title)) or (len(title) == 1 and not about_notes):
+            continue
+        size = len(title)
+        for start in range(len(asked) - size + 1):
+            if asked[start:start + size] == title:
+                found.append((start, start + size, relative, path))
+                break
+
+    sources = []
+    for start, end, relative, path in sorted(found, key=lambda item: (item[0], item[2])):
+        # "Blue Kettle Club" must not also pull in a note called "Kettle".
+        if any(s <= start and end <= e and e - s > end - start for s, e, _, _ in found):
+            continue
+        try:
+            data = path.read_bytes()
+            content = data.decode("utf-8").strip()
+        except (OSError, UnicodeDecodeError):
+            continue
+        if not content:
+            continue
+        digest = hashlib.sha256(data).hexdigest()
+        sources.append({
+            "source_relative_path": relative,
+            "source_sha256": digest,
+            "record_id": f"title:{digest[:16]}:{relative}",
+            "content": content[:MAX_SOURCE_CHARS],
+            "match_method": "note_title",
+        })
+        if len(sources) >= MAX_SOURCES:
+            break
+    return sources
+
+
+def _bounded_title_sources(question: str, about_notes: bool) -> list[Dict[str, Any]]:
+    try:
+        return _EXECUTOR.submit(_title_sources, question, about_notes).result(
+            timeout=TITLE_TIMEOUT_SECONDS
+        )
+    except Exception as exc:  # the iai search still runs
+        logger.warning("orion-vault-recall: title lookup failed: %s", type(exc).__name__)
+        return []
+
+
 def _bounded_source_resolution(eligible_hits: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
     global _INFLIGHT
 
@@ -638,13 +707,17 @@ def _status_context(status: str, detail: str = "") -> str:
         message = (
             "The automatic Orion vault check found no sufficiently relevant "
             "current note evidence to include for this turn. This does not prove "
-            "that the information does not exist in the vault."
+            "that the information does not exist in the vault. If the user may be "
+            "asking about their own notes or projects, tell them no matching note "
+            "was found before you answer from the web or general knowledge."
         )
     else:
         message = (
             "The automatic Orion vault retrieval path was unavailable for this "
             "turn. Do not infer from this failure that the vault lacks the "
-            "information."
+            "information. If the user may be asking about their own notes or "
+            "projects, tell them their notes could not be checked before you "
+            "answer from the web or general knowledge."
         )
     if detail:
         message += f" Internal status: {detail}."
@@ -681,7 +754,8 @@ def _supported_sources(
         if score < best - SOURCE_SCORE_MARGIN:
             continue
         if score < STRONG_RECALL_SCORE and not _words_match(
-            cue_words, _content_words(str(source.get("content") or ""))
+            cue_words,
+            _content_words(f"{_note_title(source)} {source.get('content') or ''}"),
         ):
             continue
         kept.append(source)
@@ -769,6 +843,26 @@ def _evidence_context(
     )
 
 
+def _titled_context(ctx: Any, question: str, titled: list[Dict[str, Any]]) -> str | None:
+    """Evidence for notes named in the question, plus iai's passages from them.
+
+    The named note is delivered even when iai is asleep or fails. Other notes
+    are left out: the user said which one they mean.
+    """
+    scores = {source["record_id"]: 1.0 for source in titled}
+    opening = {source["source_relative_path"]: source["content"] for source in titled}
+    passages = []
+    precheck = _relevance_precheck(ctx, question)
+    if precheck.get("status") == "candidate":
+        hits = precheck.get("eligible_hits") or []
+        for source in _bounded_source_resolution(hits).get("sources") or []:
+            path = source.get("source_relative_path")
+            if path in opening and str(source.get("content") or "").strip() not in opening[path]:
+                passages.append(source)
+        scores.update(precheck.get("eligible_scores") or {})
+    return _evidence_context(titled + passages, scores)
+
+
 def _pre_llm_call_handler(ctx: Any):
     def handle(
         *,
@@ -786,12 +880,19 @@ def _pre_llm_call_handler(ctx: Any):
         if _looks_like_mutation_request(text):
             return None
 
+        status_needed = _needs_vault_status(text)
+        titled = _bounded_title_sources(
+            text[:MAX_QUERY_CHARS], bool(_VAULT_EVIDENCE_QUERY_RE.search(text))
+        )
+        if titled:
+            return {"context": _titled_context(ctx, text[:MAX_QUERY_CHARS], titled)}
+
         cue = _build_recall_cue(text, conversation_history)
         if not cue:
             return None
         if cue == text[:MAX_QUERY_CHARS] and _needs_conversation_context(text):
             # Nothing earlier to resolve the reference against: never guess a topic.
-            if _needs_vault_status(text) or _CONTINUATION_RE.search(text):
+            if status_needed or _CONTINUATION_RE.search(text):
                 return {"context": _clarify_context()}
             return None
 
@@ -800,7 +901,6 @@ def _pre_llm_call_handler(ctx: Any):
             support_text += "\n" + _recent_context(
                 conversation_history, current_user_message=text[:MAX_QUERY_CHARS], labels=False
             )
-        status_needed = _needs_vault_status(text)
         precheck = _relevance_precheck(ctx, cue)
         if precheck.get("status") == "asleep":
             if not status_needed:
