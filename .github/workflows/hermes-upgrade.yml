@@ -1,0 +1,121 @@
+name: Hermes upgrade rehearsal (Windows)
+
+# Installs the real Hermes 1.0.4 on a disposable Windows machine and runs the
+# owner's upgrade script on it: a broken upgrade, a good one, and an undo.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "scripts/hermes_upgrade/Upgrade-Hermes-111.ps1"
+      - "scripts/hermes_upgrade/*.py"
+      - "compat/hermes/**"
+      - "hud/reminder_adapter.py"
+      - ".github/workflows/hermes-upgrade.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  rehearse:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: powershell
+    env:
+      SCRIPT: scripts\hermes_upgrade\Upgrade-Hermes-111.ps1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Hermes 1.0.4 as the owner's PC has it
+        run: |
+          $ErrorActionPreference = 'Stop'
+          pip install -q mcp==2.3.0
+          if ($LASTEXITCODE) { throw 'pip' }
+          $local = "$env:RUNNER_TEMP\local"
+          "LOCALAPPDATA=$local" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          $env:LOCALAPPDATA = $local; $h = "$local\hermes"; $s = "$h\hermes-agent"
+          New-Item -ItemType Directory -Force $h, "$local\Orion\hud" | Out-Null
+          $ErrorActionPreference = 'Continue'
+          git clone -q --depth 1 --branch v1.0.4 -c core.autocrlf=false -c core.eol=lf https://github.com/NousResearch/hermes-agent $s
+          git -C $s apply --whitespace=nowarn "$env:GITHUB_WORKSPACE\compat\hermes\v1.0.4-orion.patch"
+          if ($LASTEXITCODE) { throw 'patch' }
+          foreach ($stage in 'venv','python-deps','products') {
+            powershell -NoProfile -ExecutionPolicy Bypass -File "$s\scripts\install.ps1" -Stage $stage -NonInteractive -InstallDir $s -HermesHome $h 2>&1 | Out-File "$local\install.log" -Append
+            if ($LASTEXITCODE) { Get-Content "$local\install.log" -Tail 60; throw "failed at $stage" }
+          }
+          & "$h\bin\hermes.exe" pm install --extra discord 2>&1 | Out-Null
+          python scripts\hermes_upgrade\ci_installed_home.py seed
+          if ($LASTEXITCODE) { throw 'seed' }
+          & "$h\bin\hermes.exe" gateway install --if-missing --start-on-login --no-start-now
+          foreach ($name in 'Hermes_Gateway') {
+            $task = Get-ScheduledTask -TaskName $name
+            foreach ($t in $task.Triggers) { $t.Enabled = $false }
+            $null = Set-ScheduledTask -InputObject $task
+          }
+          $null = Register-ScheduledTask -TaskName 'iai-mcp-daemon' -Action (New-ScheduledTaskAction -Execute "$env:USERPROFILE\.iai-mcp\daemon-start.cmd")
+          # The HUD as installed before this upgrade: it accepts 1.0.4 only.
+          Copy-Item hud\* "$local\Orion\hud" -Recurse -Force
+          cmd /c "git show e7441e75b6714c000ce446e7b729253531115c1e:hud/reminder_adapter.py > ""$local\Orion\hud\reminder_adapter.py"""
+          Get-ChildItem $h -Recurse -File -Force -Attributes !ReparsePoint -ErrorAction SilentlyContinue | Measure-Object Length -Sum | Select-Object Count, Sum
+
+      - name: Use 1.0.4
+        run: python scripts\hermes_upgrade\ci_installed_home.py exercise 18811
+
+      - name: Check, and refuse to apply before preparing
+        run: |
+          powershell -File $env:SCRIPT -Check; if ($LASTEXITCODE) { exit 1 }
+          powershell -File $env:SCRIPT -Apply; if (!$LASTEXITCODE) { throw 'applied without preparing' }
+          exit 0
+
+      - name: Prepare
+        run: powershell -File $env:SCRIPT -Prepare
+
+      - name: Refuse while something uses Hermes
+        run: |
+          $busy = Start-Process (Get-ChildItem "$env:LOCALAPPDATA\hermes\tools\python-*\python.exe" | Select-Object -First 1).FullName '-c "import time; time.sleep(60)"' -PassThru -WindowStyle Hidden
+          powershell -File $env:SCRIPT -Apply; $code = $LASTEXITCODE
+          Stop-Process $busy.Id
+          if (!$code) { throw 'applied while busy' }
+          exit 0
+
+      - name: A failed upgrade puts the original back
+        run: |
+          $h = "$env:LOCALAPPDATA\hermes"
+          $before = (Get-Item $h).CreationTimeUtc.Ticks
+          Copy-Item hud\reminder_adapter.py "$env:RUNNER_TEMP\good.py"
+          Set-Content hud\reminder_adapter.py 'raise SystemExit("deliberately broken")'
+          powershell -File $env:SCRIPT -Apply; $code = $LASTEXITCODE
+          Copy-Item "$env:RUNNER_TEMP\good.py" hud\reminder_adapter.py -Force
+          if (!$code) { throw 'a broken upgrade was accepted' }
+          if ((git -C "$h\hermes-agent" rev-parse HEAD) -ne '3158e0779add50282a6fa69e16e4eb2a26a9a623') { throw 'original not back' }
+          if ((Get-Item $h).CreationTimeUtc.Ticks -ne $before) { throw 'not the original folder' }
+          exit 0
+
+      - name: The restored 1.0.4 works
+        run: python scripts\hermes_upgrade\ci_installed_home.py exercise 18812
+
+      - name: Apply
+        run: powershell -File $env:SCRIPT -Apply
+
+      - name: Use 1.1.1, with the earlier chat and reminder
+        run: python scripts\hermes_upgrade\ci_installed_home.py exercise 18813 --verify
+
+      - name: Undo
+        run: |
+          powershell -File $env:SCRIPT -Undo; if ($LASTEXITCODE) { exit 1 }
+          if ((git -C "$env:LOCALAPPDATA\hermes\hermes-agent" rev-parse HEAD) -ne '3158e0779add50282a6fa69e16e4eb2a26a9a623') { throw 'original not back' }
+
+      - name: Use 1.0.4 again
+        run: python scripts\hermes_upgrade\ci_installed_home.py exercise 18814
+
+      - name: Log
+        if: failure()
+        run: |
+          Get-Content "$env:LOCALAPPDATA\Orion\hermes-upgrade\log.txt" -Tail 150 -ErrorAction SilentlyContinue
+          Get-ChildItem "$env:LOCALAPPDATA\hermes\logs" -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.Name)"; Get-Content $_.FullName -Tail 40 }

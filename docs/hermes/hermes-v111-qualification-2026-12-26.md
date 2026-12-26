@@ -1,4 +1,4 @@
-# Hermes 1.1.1 qualified for Orion, not yet installed
+# Hermes 1.1.1 for Orion: qualified, upgrade script ready, not yet installed
 
 **The live PC stays on 1.0.4.** Do not run `hermes update`: it does not carry Orion's patch.
 
@@ -29,19 +29,17 @@ python3 compat/hermes/rehearse.py 1.0.4=<source>=<python> 1.1.1=<source>=<python
 
 Use each version's own Python environment. For the next Hermes release, add its commit and patch to `qualify.py` and to `QUALIFIED_RELEASES` in `hud/reminder_adapter.py`.
 
+## Upgrade script
+
+`scripts/hermes_upgrade/Upgrade-Hermes-111.ps1` runs on the PC in steps: `-Check`, `-Prepare`, `-Apply`, `-Verify` and `-Undo`.
+
+- `-Prepare` downloads the pinned commit, applies the reviewed patch, builds it in a separate folder and runs `qualify.py` and the reminder probe there. Orion can stay open.
+- `-Apply` refuses while anything uses the Hermes folder. It renames the original folder aside, upgrades a copy, and checks the version Orion accepts, Discord support, that no setting was lost and that both scheduled tasks are unchanged. If any step fails, the original folder is renamed back.
+- `-Undo` renames the original back later. Chats and reminders made on 1.1.1 stay in the folder it sets aside.
+- It never runs `hermes update`, never starts or stops Orion or iai, and never deletes a backup.
+
+**Rehearsed on Windows** by `.github/workflows/hermes-upgrade.yml`, on a disposable machine with the real 1.0.4 install, its real gateway launcher and Orion's HUD: refuse before preparing, refuse while in use, a deliberately broken upgrade restored, the restored 1.0.4 used, a good upgrade used with the earlier chat and reminder, undo, and 1.0.4 used again. All 49 checks passed on 2026-12-26.
+
 ## Not tested
 
-Windows itself, Discord, the real model, real iai, real speech, and the owner's actual profile, settings and history.
-
-## Upgrade plan for the PC (needs owner approval)
-
-The [1.0.4 cutover](hermes-v104-production-cutover-2026-12-15.md) is the model. These steps still need a reviewed operator script.
-
-1. Install the HUD from `main` first. It accepts both versions.
-2. Stop Orion. Confirm that no Hermes process remains and iai is asleep.
-3. Back up the whole Hermes home and both scheduled tasks. Check free disk space first.
-4. Stage the pinned v1.1.1 source, apply the patch and run `qualify.py` with its Python on Windows. Stop here if it fails.
-5. Install with the vendor `install.ps1` stages used for 1.0.4 (`venv`, `python-deps`, `products`), then the `discord` extra. Do not let it re-register the gateway task.
-6. Confirm the task still allows demand start with sign-in triggers off, and that plugin auto-update and lazy installs are still off.
-7. Start Orion. Check chat, a note by title, a note by content, a reminder, the mobile app and Discord.
-8. To go back, stop Orion and restore the backup as a whole.
+A Discord connection, the mobile app, the real model, real iai, real speech, a standard (non-administrator) account, and the owner's actual profile, settings and history.
