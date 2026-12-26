@@ -839,6 +839,7 @@ body {
 }
 .message-body ul,
 .message-body ol { margin: 7px 0 10px 20px; padding: 0; }
+.message-body hr { margin: 14px 0; border: 0; border-top: 1px solid rgba(181, 240, 243, .22); }
 .message-body li { margin: 4px 0; }
 .message-body strong { color: #f5fbfc; font-weight: 600; }
 .message-body code {
