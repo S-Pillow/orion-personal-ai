@@ -211,6 +211,10 @@ def main():
     if len(versions) != 2 or any(len(v) != 3 for v in versions):
         sys.exit(__doc__)
     old, new = [(v, Path(s).resolve(strict=True), str(Path(p).absolute())) for v, s, p in versions]
+    for _, source, _ in (old, new):
+        # The stamp is written and removed here. Never touch a real install's own.
+        if (source / "install-stamp.json").exists():
+            sys.exit(f"{source} is an installed Hermes. Use a separate checkout.")
     with socket.socket() as probe:
         if probe.connect_ex(("127.0.0.1", 8642)) == 0:
             sys.exit("Port 8642 is in use. Refusing to run beside a live Hermes.")
