@@ -125,7 +125,14 @@ function Read-State {
 }
 
 function Write-State([hashtable]$State) {
-    [IO.File]::WriteAllText($StatePath, ($State | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
+    # Swapped in whole: this file is how -Undo finds the original after a power cut.
+    $new = "$StatePath.new"
+    $bytes = (New-Object Text.UTF8Encoding $false).GetBytes(($State | ConvertTo-Json -Depth 5))
+    $stream = New-Object IO.FileStream($new, [IO.FileMode]::Create)
+    try { $stream.Write($bytes, 0, $bytes.Length); $stream.Flush($true) }
+    finally { $stream.Dispose() }
+    if (Test-Path -LiteralPath $StatePath) { [IO.File]::Replace($new, $StatePath, [NullString]::Value) }
+    else { [IO.File]::Move($new, $StatePath) }
 }
 
 function Copy-Tree([string]$What, [string]$From, [string]$To, [string[]]$SkipTop = @()) {
