@@ -4,10 +4,12 @@ The one list of what is left. Last updated 2026-12-26. Add new work here, and re
 
 ## Do next, in this order
 
-1. **Upgrade the PC to Hermes v1.1.1.** Orion is [qualified for it](hermes/hermes-v111-qualification-2026-12-26.md) on Linux. Left: an operator script for the backup, install and way back, a Windows check, and Steven's approval. Do not run `hermes update`.
+1. **Upgrade the PC to Hermes v1.1.1** with the [upgrade script](hermes/hermes-v111-qualification-2026-12-26.md#upgrade-script), rehearsed on Windows. Left: Steven runs it. Do not run `hermes update`.
 2. **Reminder recovery.** The unfinished probe in #95 now runs from `compat/hermes/probe_reminder_recovery.py` and passes on both versions. Left: run it on Windows during the upgrade, then close #95.
 3. **Memory mix-ups between open chats** (#100, draft). #109 fixed a chat's first message; this covers later ones. The staging script must be updated for the hook hash that #109 installed.
-4. **Close or finish old GitHub items.** 16 PRs and 3 issues were open on 2026-12-25, most from August to November. Check each against `main` before closing. #63 (note retrieval) looks finished.
+4. **Make Orion look better** (Steven's request, straight after the upgrade). Show two or three looks to choose from, then build one. Keep the [Astra glass orb and eyes](design/astra-core-baseline.md); add light, movement and reactions to what Orion is doing. It must slow down when idle and stop when hidden, because the local model needs the graphics card.
+5. **Floating mini Orion.** A small always-available window, after the new look. Already planned as EXP-COMPACT in #86.
+6. **Close or finish old GitHub items.** 16 PRs and 3 issues were open on 2026-12-25, most from August to November. Check each against `main` before closing. #63 (note retrieval) looks finished.
 
 ## Smaller fixes
 
@@ -18,6 +20,9 @@ The one list of what is left. Last updated 2026-12-26. Add new work here, and re
 - Check that old "couldn't find it" chat records rank below the notes themselves.
 - `scripts/iai/stage_query_330.py` refuses the hook installed by #109. Update or retire it.
 - Replace `iai-hidden.vbs` before Windows removes VBScript. Hermes' gateway launcher has the same dependency.
+
+- **Very large notes:** asking for a note by title supplies only its first 2,000 characters. Pick the passages that match the question instead.
+- **Link triage on request:** go through a note's unread links and suggest keep, drop or related notes. Steven decides; nothing runs in the background.
 
 ## Needs Steven
 
