@@ -11,6 +11,8 @@ $ErrorActionPreference = "Stop"
 $script:IaiScriptsRoot = Join-Path $env:LOCALAPPDATA "hermes\profiles\companion\iai\venv\Scripts"
 $script:IaiStoreRoot = Join-Path $env:USERPROFILE ".iai-mcp"
 $script:IaiTaskName = "iai-mcp-daemon"
+$script:IaiHiddenLauncher = Join-Path $PSScriptRoot "iai-hidden.vbs"
+$script:IaiScriptHost = Join-Path $env:SystemRoot "System32\wscript.exe"
 $script:OrionBrainPort = 4477
 $script:OrionNotesImport = Join-Path (Split-Path -Parent $PSScriptRoot) "dc02\orion_vault_start_import.py"
 $script:OrionBrainCommand = "-m iai_mcp.iai_cli brain"
@@ -30,15 +32,67 @@ function Test-OrionIaiReady {
     return [bool]((Get-OrionIaiStatusText) -match '(?m)^\s*daemon\s+UP\s*$')
 }
 
+function Get-OrionIaiWindowMode {
+    # "visible" is iai's own action, "hidden" is Orion's launcher around it.
+    param([Parameter(Mandatory=$true)]$Action)
+
+    $execute = ([string]$Action.Execute).Trim('"')
+    $arguments = [string]$Action.Arguments
+    if ($execute -eq (Join-Path $script:IaiStoreRoot "daemon-start.cmd") -and !$arguments) { return "visible" }
+    if ($execute -eq $script:IaiScriptHost -and
+        $arguments -eq "//B //Nologo `"$($script:IaiHiddenLauncher)`"") { return "hidden" }
+    return "unknown"
+}
+
 function Get-OrionIaiTask {
     $tasks = @(Get-ScheduledTask -TaskPath "\" -TaskName $script:IaiTaskName -ErrorAction Stop)
-    $expected = Join-Path $script:IaiStoreRoot "daemon-start.cmd"
     if ($tasks.Count -ne 1 -or !$tasks[0].Settings.Enabled -or !$tasks[0].Settings.AllowDemandStart -or
         @($tasks[0].Actions).Count -ne 1 -or
-        ([string]$tasks[0].Actions[0].Execute).Trim('"') -ne $expected) {
+        (Get-OrionIaiWindowMode -Action $tasks[0].Actions[0]) -eq "unknown") {
         throw "the $($script:IaiTaskName) task is not the expected iai task"
     }
     return $tasks[0]
+}
+
+function Set-OrionIaiWindow {
+    # Changes only what the task runs. Triggers, settings, account and working
+    # directory stay as they are.
+    param([Parameter(Mandatory=$true)][bool]$Hidden)
+
+    $wanted = if ($Hidden) { "hidden" } else { "visible" }
+    $task = Get-OrionIaiTask
+    $original = $task.Actions[0]
+    if ((Get-OrionIaiWindowMode -Action $original) -eq $wanted) {
+        Write-Host "iai window: already $wanted"
+        return
+    }
+
+    $new = @{}
+    if ($original.WorkingDirectory) { $new.WorkingDirectory = [string]$original.WorkingDirectory }
+    if ($Hidden) {
+        # A PC without VBScript would otherwise leave iai unable to start.
+        $check = $null
+        if ((Test-Path -LiteralPath $script:IaiHiddenLauncher) -and (Test-Path -LiteralPath $script:IaiScriptHost)) {
+            $check = Start-Process -FilePath $script:IaiScriptHost -Wait -PassThru `
+                -ArgumentList "//B //Nologo `"$($script:IaiHiddenLauncher)`" /check"
+        }
+        if ($null -eq $check -or $check.ExitCode -ne 17) {
+            throw "the hidden launcher does not run on this PC"
+        }
+        $new.Execute = $script:IaiScriptHost
+        $new.Argument = "//B //Nologo `"$($script:IaiHiddenLauncher)`""
+    }
+    else {
+        $new.Execute = Join-Path $script:IaiStoreRoot "daemon-start.cmd"
+    }
+
+    $change = @{ TaskPath = "\"; TaskName = $script:IaiTaskName; ErrorAction = "Stop" }
+    $null = Set-ScheduledTask @change -Action (New-ScheduledTaskAction @new)
+    if ((Get-OrionIaiWindowMode -Action (Get-ScheduledTask @change).Actions[0]) -ne $wanted) {
+        $null = Set-ScheduledTask @change -Action $original
+        throw "Windows did not keep the change, so the original was put back"
+    }
+    Write-Host "iai window: $wanted from the next time iai starts"
 }
 
 function Request-OrionIaiWake {

@@ -53,13 +53,15 @@ class LauncherContractTests(unittest.TestCase):
         self.assertIn("$sourceIaiHelper,", self.installer)
         self.assertIn("Copy-Item -LiteralPath $sourceIaiHelper -Destination $InstallDirectory", self.installer)
         self.assertIn('Copy-Item -Path (Join-Path $sourceNotesImport "*.py")', self.installer)
+        self.assertIn("Copy-Item -LiteralPath $sourceIaiWindow, $sourceIaiHidden", self.installer)
+        self.assertNotIn("Set-OrionIaiWindow -", self.installer + self.start)
 
     def test_the_notes_import_never_stops_iai(self):
         self.assertNotIn("daemon stop", self.start + self.helper)
 
     def test_operator_scripts_are_ascii(self):
         # Windows PowerShell 5.1 misreads UTF-8 without a BOM.
-        for path in OPERATOR.glob("*.ps1"):
+        for path in [*OPERATOR.glob("*.ps1"), *OPERATOR.glob("*.vbs")]:
             with self.subTest(script=path.name):
                 path.read_bytes().decode("ascii")
 
@@ -147,6 +149,89 @@ class WindowsBehaviourTests(unittest.TestCase):
         self.assertIn("START=iai refused to start", out)
         self.assertIn("SOURCE=start-orion", out)
         self.assertIn("TMP=0", out)
+
+    # iai window --------------------------------------------------------------
+
+    def fake_iai(self, body: str) -> dict[str, str]:
+        store = self.base / "home dir" / ".iai-mcp"
+        store.mkdir(parents=True)
+        (store / "daemon-start.cmd").write_text("@echo off\r\n" + body, encoding="ascii")
+        return {**os.environ, "USERPROFILE": str(store.parent)}
+
+    def test_hidden_launcher_waits_passes_the_exit_code_and_shows_no_window(self):
+        probe = self.base / "probe.py"
+        seen = self.base / "seen.txt"
+        probe.write_text(
+            "import ctypes, sys, time\n"
+            "k, u = ctypes.windll.kernel32, ctypes.windll.user32\n"
+            "k.GetConsoleWindow.restype = ctypes.c_void_p\n"
+            "u.IsWindowVisible.argtypes = [ctypes.c_void_p]\n"
+            "time.sleep(2)\n"
+            f"open(r'{seen}', 'w').write(str(bool(u.IsWindowVisible(k.GetConsoleWindow()))))\n")
+        env = self.fake_iai(f'"{sys.executable}" "{probe}"\r\nexit /b 5\r\n')
+        wscript = Path(os.environ["SystemRoot"]) / "System32/wscript.exe"
+        run = lambda *a: subprocess.run(  # noqa: E731
+            [str(wscript), "//B", "//Nologo", str(OPERATOR / "iai-hidden.vbs"), *a], env=env, timeout=60).returncode
+        self.assertEqual(run("/check"), 17)
+        self.assertFalse(seen.exists())
+        self.assertEqual(run(), 5)
+        self.assertEqual(seen.read_text(), "False")
+
+    def test_real_task_changes_only_its_action_and_undo_restores_it(self):
+        self.fake_iai("exit /b 0\r\n")
+        store = self.base / "home dir" / ".iai-mcp"
+        out = self.ps(f"""
+            $script:IaiStoreRoot = '{store}'
+            $script:IaiTaskName = 'orion-test-iai-window-' + [guid]::NewGuid().ToString('N')
+            $action = New-ScheduledTaskAction -Execute (Join-Path $script:IaiStoreRoot 'daemon-start.cmd') -WorkingDirectory $script:IaiStoreRoot
+            $trigger = New-ScheduledTaskTrigger -AtLogOn
+            $trigger.Enabled = $false
+            $settings = New-ScheduledTaskSettingsSet -Hidden -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit 0
+            $null = Register-ScheduledTask -TaskName $script:IaiTaskName -Action $action -Trigger $trigger -Settings $settings
+            try {{
+                $before = Export-ScheduledTask -TaskName $script:IaiTaskName
+                Set-OrionIaiWindow -Hidden $true
+                Write-Host "MODE=$(Get-OrionIaiWindowMode -Action (Get-OrionIaiTask).Actions[0])"
+                $hidden = Export-ScheduledTask -TaskName $script:IaiTaskName
+                $strip = '(?s)<Command>.*?</Command>|\s*<Arguments>.*?</Arguments>'
+                Write-Host "ONLYACTION=$(($before -replace $strip) -eq ($hidden -replace $strip))"
+                Set-OrionIaiWindow -Hidden $true
+                Set-OrionIaiWindow -Hidden $false
+                Write-Host "UNDONE=$((Export-ScheduledTask -TaskName $script:IaiTaskName) -eq $before)"
+                $script:IaiHiddenLauncher = 'C:\missing\iai-hidden.vbs'
+                try {{ Set-OrionIaiWindow -Hidden $true }} catch {{ Write-Host "REFUSED=$($_.Exception.Message)" }}
+                Write-Host "INTACT=$((Export-ScheduledTask -TaskName $script:IaiTaskName) -eq $before)"
+                $null = Set-ScheduledTask -TaskName $script:IaiTaskName -Action (New-ScheduledTaskAction -Execute 'other.exe')
+                try {{ Set-OrionIaiWindow -Hidden $true }} catch {{ Write-Host "FOREIGN=$($_.Exception.Message)" }}
+            }}
+            finally {{ Unregister-ScheduledTask -TaskName $script:IaiTaskName -Confirm:$false }}
+        """)
+        for expected in ("MODE=hidden", "ONLYACTION=True", "already hidden", "UNDONE=True",
+                         "REFUSED=the hidden launcher does not run", "INTACT=True", "FOREIGN=the orion-test"):
+            self.assertIn(expected, out)
+
+    def test_changing_the_task_leaves_a_running_iai_alone(self):
+        marker = self.base / "finished.txt"
+        self.fake_iai(f'ping -n 9 127.0.0.1 >nul\r\necho done> "{marker}"\r\n')
+        out = self.ps(f"""
+            $script:IaiStoreRoot = '{self.base / 'home dir' / '.iai-mcp'}'
+            $script:IaiTaskName = 'orion-test-iai-window-' + [guid]::NewGuid().ToString('N')
+            $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+            $null = Register-ScheduledTask -TaskName $script:IaiTaskName -Principal (New-ScheduledTaskPrincipal -UserId $me -LogonType S4U) `
+                -Action (New-ScheduledTaskAction -Execute (Join-Path $script:IaiStoreRoot 'daemon-start.cmd'))
+            try {{
+                Start-ScheduledTask -TaskName $script:IaiTaskName
+                Start-Sleep -Seconds 3
+                Write-Host "BEFORE=$((Get-ScheduledTask -TaskName $script:IaiTaskName).State)"
+                Set-OrionIaiWindow -Hidden $true
+                Write-Host "AFTER=$((Get-ScheduledTask -TaskName $script:IaiTaskName).State)"
+                Start-Sleep -Seconds 10
+                Write-Host "FINISHED=$(Test-Path -LiteralPath '{marker}')"
+            }}
+            finally {{ Unregister-ScheduledTask -TaskName $script:IaiTaskName -Confirm:$false }}
+        """)
+        for expected in ("BEFORE=Running", "AFTER=Running", "FINISHED=True"):
+            self.assertIn(expected, out)
 
     # notes import ------------------------------------------------------------
 

@@ -10,6 +10,8 @@ $sourceStart = Join-Path $PSScriptRoot "Start-Orion.ps1"
 $sourceStop = Join-Path $PSScriptRoot "Stop-Orion.ps1"
 $sourceHudHelper = Join-Path $PSScriptRoot "Hud-Operator.ps1"
 $sourceIaiHelper = Join-Path $PSScriptRoot "Iai-Operator.ps1"
+$sourceIaiWindow = Join-Path $PSScriptRoot "Set-OrionIaiWindow.ps1"
+$sourceIaiHidden = Join-Path $PSScriptRoot "iai-hidden.vbs"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $sourceHudRoot = Join-Path $repoRoot "hud"
 $sourceHudBridge = Join-Path $sourceHudRoot "orion_hud_bridge.py"
@@ -23,6 +25,8 @@ foreach ($requiredPath in @(
     $sourceStop,
     $sourceHudHelper,
     $sourceIaiHelper,
+    $sourceIaiWindow,
+    $sourceIaiHidden,
     (Join-Path $sourceNotesImport "orion_vault_start_import.py"),
     (Join-Path $sourceNotesImport "orion_vault_markdown_ingest.py"),
     $sourceHudBridge,
@@ -56,6 +60,7 @@ Copy-Item -LiteralPath $sourceStart -Destination $startDest -Force
 Copy-Item -LiteralPath $sourceStop -Destination $stopDest -Force
 Copy-Item -LiteralPath $sourceHudHelper -Destination $hudHelperDest -Force
 Copy-Item -LiteralPath $sourceIaiHelper -Destination $InstallDirectory -Force
+Copy-Item -LiteralPath $sourceIaiWindow, $sourceIaiHidden -Destination $InstallDirectory -Force
 Copy-Item -LiteralPath $sourceHudBridge -Destination $hudBridgeDest -Force
 Copy-Item -LiteralPath $sourceVoiceBridge -Destination $hudInstallRoot -Force
 Copy-Item -LiteralPath $sourceHudProjection -Destination $hudProjectionDest -Force
