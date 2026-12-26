@@ -1048,7 +1048,8 @@ function formatMessageTime(value) {
 
 function appendInlineFormatting(parent, value) {
   const text = String(value || "");
-  const pattern = /(\*\*[^*\n]+\*\*|\`[^\`\n]+\`)/g;
+  // Bold, code, then *italic* only where the stars hug the words, so "2 * 3" stays as typed.
+  const pattern = /(\*\*[^*\n]+\*\*|\`[^\`\n]+\`|(?<![\w*])\*(?![\s*])[^*\n]*[^*\s]\*(?![\w*]))/g;
   let cursor = 0;
   let match;
   while ((match = pattern.exec(text)) !== null) {
@@ -1056,12 +1057,10 @@ function appendInlineFormatting(parent, value) {
       parent.append(document.createTextNode(text.slice(cursor, match.index)));
     }
     const token = match[0];
-    const node = token.startsWith("**")
-      ? document.createElement("strong")
-      : document.createElement("code");
-    node.textContent = token.startsWith("**")
-      ? token.slice(2, -2)
-      : token.slice(1, -1);
+    const bold = token.startsWith("**");
+    const tag = bold ? "strong" : token.startsWith("*") ? "em" : "code";
+    const node = document.createElement(tag);
+    node.textContent = bold ? token.slice(2, -2) : token.slice(1, -1);
     parent.append(node);
     cursor = match.index + token.length;
   }
@@ -1091,8 +1090,16 @@ function renderMessageContent(container, value) {
 
   for (const line of lines) {
     const heading = line.match(/^(#{2,3})\s+(.+)$/);
-    const bullet = line.match(/^[-*]\s+(.+)$/);
-    const numbered = line.match(/^\d+\.\s+(.+)$/);
+    const divider = /^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line);
+    const bullet = !divider && line.match(/^\s*[-*]\s+(.+)$/);
+    const numbered = line.match(/^\s*(\d{1,6})\.\s+(.+)$/);
+
+    if (divider) {
+      flushParagraph();
+      closeList();
+      container.append(document.createElement("hr"));
+      continue;
+    }
 
     if (heading) {
       flushParagraph();
@@ -1111,17 +1118,21 @@ function renderMessageContent(container, value) {
       const tag = ordered ? "ol" : "ul";
       if (!list || list.tagName.toLowerCase() !== tag) {
         list = document.createElement(tag);
+        // Text or sub-points between items split a list. Keep its own numbers.
+        if (ordered && Number(numbered[1]) !== 1) {
+          list.setAttribute("start", String(Number(numbered[1])));
+        }
         container.append(list);
       }
       const item = document.createElement("li");
-      appendInlineFormatting(item, (bullet || numbered)[1]);
+      appendInlineFormatting(item, ordered ? numbered[2] : bullet[1]);
       list.append(item);
       continue;
     }
 
     if (!line.trim()) {
+      // A blank line between two items does not end their list.
       flushParagraph();
-      closeList();
       continue;
     }
 
