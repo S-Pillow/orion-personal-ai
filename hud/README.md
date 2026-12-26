@@ -48,7 +48,7 @@ The bridge does not modify the Hermes `.env` file.
 
 ## Phase 6 reminder qualification
 
-This port of [#59](https://github.com/S-Pillow/orion-personal-ai/pull/59) uses the authenticated COMPANION jobs API. Hermes owns scheduling, writes, recovery and delivery. The bridge verifies the installed release stamp, checkout and qualified 1.0.4 source hashes at startup. Source drift disables the reminder adapter. The jobs discovery route returns a count only.
+This port of [#59](https://github.com/S-Pillow/orion-personal-ai/pull/59) uses the authenticated COMPANION jobs API. Hermes owns scheduling, writes, recovery and delivery. The bridge verifies the installed release stamp, checkout and source hashes of a qualified release (1.0.4 or 1.1.1) at startup. Source drift disables the reminder adapter. The jobs discovery route returns a count only.
 
 Only jobs marked `ORION_REMINDER_V1 :: ` appear in the workspace. The form treats `30m` and `in 30m` as a single reminder and requires `every 30m` for recurrence. Supported units are minutes, hours and days. Creation requires an approved Discord channel ID in the private file `%LOCALAPPDATA%\Orion\operator\reminder-discord-channel.txt`. The installer leaves this file alone. The bridge reads a single numeric ID at startup and checks format only. Verify the intended audience before configuration. Restarting without the file disables new creation. Existing Hermes jobs retain their delivery targets. No global Discord home channel is set.
 

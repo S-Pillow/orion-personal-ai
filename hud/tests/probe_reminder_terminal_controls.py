@@ -17,7 +17,7 @@ sys.path.insert(0, str(HUD_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from probe_reconnect_hydration import ReconnectFixture  # noqa: E402
-from reminder_adapter import EXPECTED_HERMES_HEAD, EXPECTED_HERMES_VERSION, ReminderAdapter  # noqa: E402
+from reminder_adapter import QUALIFIED_RELEASES, ReminderAdapter  # noqa: E402
 from reminder_projection import ORION_REMINDER_PREFIX  # noqa: E402
 
 OUT = Path("reminder-terminal-artifacts")
@@ -65,7 +65,7 @@ def main() -> dict:
     adapter = ReminderAdapter(
         cronjob_fn=cron, latest_executions_fn=lambda _ids: {},
         list_executions_fn=lambda **_kw: [],
-        hermes_head=EXPECTED_HERMES_HEAD, hermes_version=EXPECTED_HERMES_VERSION,
+        hermes_head=(head := next(iter(QUALIFIED_RELEASES))), hermes_version=QUALIFIED_RELEASES[head]["version"],
     )
     fixture = ReconnectFixture()
     fixture.orion.state.reminder_adapter = adapter

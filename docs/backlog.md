@@ -1,16 +1,11 @@
 # Orion backlog
 
-The one list of what is left. Last updated 2026-12-25. Add new work here, and remove an item in the PR that finishes it. Name no private notes or note content: this repository is public.
+The one list of what is left. Last updated 2026-12-26. Add new work here, and remove an item in the PR that finishes it. Name no private notes or note content: this repository is public.
 
 ## Do next, in this order
 
-1. **Prepare for Hermes v1.1.1.** The live PC stays on 1.0.4 until this is done; do not run `hermes update`. From reading the v1.1.1 source, not running it:
-   - One of the five files in `compat/hermes/v1.0.4-orion.patch` conflicts: `gateway/platforms/api_server.py`.
-   - The HUD reminder adapter accepts only Hermes 1.0.4, so reminders would stop.
-   - The shell-hook and plugin code that memory recall uses was heavily reworked and needs testing.
-   - The Hermes settings format changes, so the upgrade needs a full backup and a tested way back.
-   - Skip v1.1.0. v1.1.1 fixes mobile sign-in.
-2. **Reminder recovery** (#95, draft). What happens to reminders that come due while Orion is off. Do it with the Hermes work, which touches the same adapter.
+1. **Upgrade the PC to Hermes v1.1.1.** Orion is [qualified for it](hermes/hermes-v111-qualification-2026-12-26.md) on Linux. Left: an operator script for the backup, install and way back, a Windows check, and Steven's approval. Do not run `hermes update`.
+2. **Reminder recovery.** The unfinished probe in #95 now runs from `compat/hermes/probe_reminder_recovery.py` and passes on both versions. Left: run it on Windows during the upgrade, then close #95.
 3. **Memory mix-ups between open chats** (#100, draft). #109 fixed a chat's first message; this covers later ones. The staging script must be updated for the hook hash that #109 installed.
 4. **Close or finish old GitHub items.** 16 PRs and 3 issues were open on 2026-12-25, most from August to November. Check each against `main` before closing. #63 (note retrieval) looks finished.
 

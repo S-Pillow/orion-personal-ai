@@ -54,7 +54,8 @@ def exercise():
     def reconnect():
         client = CompanionJobs(request, home, "100000000000000001")
         return ReminderAdapter(cronjob_fn=client, latest_executions_fn=client.latest,
-                               list_executions_fn=client.history, cron_output_dir_fn=jobs.get_cron_output_dir)
+                               list_executions_fn=client.history, cron_output_dir_fn=jobs.get_cron_output_dir,
+                               hermes_head="3158e0779add50282a6fa69e16e4eb2a26a9a623", hermes_version="1.0.4")
 
     adapter = reconnect()
     spec = {"title": "Synthetic", "message": "Fixture only", "schedule": "30m"}

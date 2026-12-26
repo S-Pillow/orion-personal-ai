@@ -27,8 +27,6 @@ from reminder_projection import (
 )
 
 
-EXPECTED_HERMES_HEAD = "3158e0779add50282a6fa69e16e4eb2a26a9a623"
-EXPECTED_HERMES_VERSION = "1.0.4"
 REMINDER_DELIVERY_TARGET = "discord"
 REMINDER_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,160}$")
 _CREATE_FIELDS = frozenset({"title", "message", "schedule"})
@@ -70,35 +68,60 @@ def _resolved(path: Path) -> Path:
         raise ReminderAdapterUnavailable("unable to resolve required path") from exc
 
 
-# The deployed 1.0.4 compatibility delta moves preservation and migration into
-# helpers. Pin the exact qualified source bytes, including those helpers.
-QUALIFIED_SOURCES = {
-    "cron/jobs.py": "adbda206d8d57d98327da1717fe0bdc2e48acb824a3124ee61a7afc09c7e9a42",
-    "cron/executions.py": "7ded0abc325e370fe3f070e9e920609267d111f78519690160095c6a9ec6b460",
-    "cron/error_classification.py": "9e8a2f5bd9ef4a5dad99de67ed8d219b88daab7202e95adb754bc1a0c697c9f9",
-    "cron/jobs_oneshot_diagnostics.py": "feec26362f4f53eb84412e7729220683a11b719b89e04a4f6709b831e55946ac",
-    "cron/missed_runs.py": "90aaaa126b10a2ab3ddcb1d989e093201385b5aa06e0b8a91c24a50b028861a1",
-    "cron/occurrences.py": "d5d71f56ace9ba913c5c5be52ff6df25276489076cbd4799425e2d60d668ffa7",
-    "agent/monitoring/cron_health.py": "72a1a21fe4b8b30b80c6aacdf93f8a8efeb0f3f96b2cf49ac971bb79247c74bf",
-    "gateway/platforms/api_server.py": "97d5510de91bb342b5d602e540d3f978db99f5e9d30d6605cd0f3fbd9541436d",
-    "gateway/platforms/api_server_cron_jobs.py": "30000f4d5689723854ef0a6d28225476fce7e59a4fbc5201f18423b0ff8bef63",
+# Orion's compatibility patch moves preservation and migration into helpers. Pin
+# the exact qualified source bytes of each release, including those helpers.
+# Two releases are listed so the HUD works before and after an upgrade, and after
+# a rollback. compat/hermes/qualify.py qualifies a release.
+QUALIFIED_RELEASES = {
+    "3158e0779add50282a6fa69e16e4eb2a26a9a623": {
+        "version": "1.0.4",
+        "sources": {
+            "cron/jobs.py": "adbda206d8d57d98327da1717fe0bdc2e48acb824a3124ee61a7afc09c7e9a42",
+            "cron/executions.py": "7ded0abc325e370fe3f070e9e920609267d111f78519690160095c6a9ec6b460",
+            "cron/error_classification.py": "9e8a2f5bd9ef4a5dad99de67ed8d219b88daab7202e95adb754bc1a0c697c9f9",
+            "cron/jobs_oneshot_diagnostics.py": "feec26362f4f53eb84412e7729220683a11b719b89e04a4f6709b831e55946ac",
+            "cron/missed_runs.py": "90aaaa126b10a2ab3ddcb1d989e093201385b5aa06e0b8a91c24a50b028861a1",
+            "cron/occurrences.py": "d5d71f56ace9ba913c5c5be52ff6df25276489076cbd4799425e2d60d668ffa7",
+            "agent/monitoring/cron_health.py": "72a1a21fe4b8b30b80c6aacdf93f8a8efeb0f3f96b2cf49ac971bb79247c74bf",
+            "gateway/platforms/api_server.py": "97d5510de91bb342b5d602e540d3f978db99f5e9d30d6605cd0f3fbd9541436d",
+            "gateway/platforms/api_server_cron_jobs.py": "30000f4d5689723854ef0a6d28225476fce7e59a4fbc5201f18423b0ff8bef63",
+        },
+    },
+    "4f19896848cf7d09d934ec99c12f1c2e6c7de6ec": {
+        "version": "1.1.1",
+        "sources": {
+            "cron/jobs.py": "17e58a60d3d1569c046064d8c16a9e66390c27b7a63d498562c280220283b72c",
+            "cron/executions.py": "7ded0abc325e370fe3f070e9e920609267d111f78519690160095c6a9ec6b460",
+            "cron/error_classification.py": "9e8a2f5bd9ef4a5dad99de67ed8d219b88daab7202e95adb754bc1a0c697c9f9",
+            "cron/jobs_oneshot_diagnostics.py": "feec26362f4f53eb84412e7729220683a11b719b89e04a4f6709b831e55946ac",
+            "cron/missed_runs.py": "90aaaa126b10a2ab3ddcb1d989e093201385b5aa06e0b8a91c24a50b028861a1",
+            "cron/occurrences.py": "8d4661ef7f2283c6ff1de0b8d772486ac52cae04a623947fe37d17fc7da1e9da",
+            "agent/monitoring/cron_health.py": "72a1a21fe4b8b30b80c6aacdf93f8a8efeb0f3f96b2cf49ac971bb79247c74bf",
+            "gateway/platforms/api_server.py": "526fa760bc9153a589dc5ad6a96ae4af4277957e7abf2d4ba720c0e22d6c2a55",
+            "gateway/platforms/api_server_cron_jobs.py": "30000f4d5689723854ef0a6d28225476fce7e59a4fbc5201f18423b0ff8bef63",
+        },
+    },
 }
 
 
-def validate_hermes_compatibility(repo_root: Path) -> None:
+def validate_hermes_compatibility(repo_root: Path) -> tuple[str, str]:
+    """Return the installed (commit, version) when it is a qualified release."""
     root = _resolved(repo_root)
     try:
         stamp = json.loads((root / "install-stamp.json").read_text(encoding="utf-8-sig"))
-        if (not isinstance(stamp, dict) or stamp.get("baseVersion") != EXPECTED_HERMES_VERSION
-                or stamp.get("commit") != EXPECTED_HERMES_HEAD or read_git_head(root) != EXPECTED_HERMES_HEAD):
+        head = read_git_head(root)
+        release = QUALIFIED_RELEASES.get(head)
+        if (release is None or not isinstance(stamp, dict) or stamp.get("commit") != head
+                or stamp.get("baseVersion") != release["version"]):
             raise ReminderAdapterUnavailable("Hermes install does not match qualified release")
-        for relative, expected in QUALIFIED_SOURCES.items():
+        for relative, expected in release["sources"].items():
             source = root / relative
             if (source.resolve() != source or not source.is_file()
                     or hashlib.sha256(source.read_bytes()).hexdigest() != expected):
                 raise ReminderAdapterUnavailable("Hermes reminder source differs from qualification")
     except (ValueError, OSError, RuntimeError) as exc:
         raise ReminderAdapterUnavailable("Cannot verify Hermes reminder sources") from exc
+    return head, release["version"]
 
 
 def companion_home(local_app_data: str | None = None) -> Path:
@@ -284,15 +307,16 @@ class ReminderAdapter:
         list_executions_fn: Callable[..., list[dict[str, Any]]],
         cron_output_dir_fn: Callable[[], Path] | None = None,
         create_available: bool = True,
-        hermes_head: str = EXPECTED_HERMES_HEAD,
-        hermes_version: str = EXPECTED_HERMES_VERSION,
+        hermes_head: str,
+        hermes_version: str,
     ) -> None:
-        if hermes_head.lower() != EXPECTED_HERMES_HEAD:
+        release = QUALIFIED_RELEASES.get(hermes_head.lower())
+        if release is None:
             raise ReminderAdapterUnavailable(
                 "Hermes HEAD differs from accepted Orion reminder baseline"
             )
         normalized_version = str(hermes_version or "").strip()
-        if normalized_version != EXPECTED_HERMES_VERSION:
+        if normalized_version != release["version"]:
             raise ReminderAdapterUnavailable(
                 "Hermes version differs from accepted Orion reminder baseline"
             )
@@ -576,7 +600,7 @@ class ReminderAdapter:
 
         if any(ord(char) < 32 for char in title):
             raise ReminderInputError("Use a single line for the reminder title")
-        # 1.0.4 treats a bare duration as recurring. Require explicit recurrence.
+        # Hermes treats a bare duration as recurring. Require explicit recurrence.
         schedule = schedule.lower()
         match = re.fullmatch(r"(?:(in|every) )?([1-9][0-9]{0,4}[mhd])", schedule)
         if not match:
@@ -834,9 +858,10 @@ def build_runtime_reminder_adapter(*, request: Callable) -> ReminderAdapter:
     home = companion_home()
     if not home.is_dir() or (home / "cron" / "output").resolve() != home / "cron" / "output":
         raise ReminderAdapterUnavailable("COMPANION storage unavailable")
-    validate_hermes_compatibility(root)
+    head, version = validate_hermes_compatibility(root)
     jobs = CompanionJobs(request, home, configured_channel())
     return ReminderAdapter(
         cronjob_fn=jobs, latest_executions_fn=jobs.latest, list_executions_fn=jobs.history,
         cron_output_dir_fn=lambda: home / "cron" / "output", create_available=bool(jobs.channel),
+        hermes_head=head, hermes_version=version,
     )
