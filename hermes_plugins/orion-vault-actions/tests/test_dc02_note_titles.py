@@ -5,6 +5,7 @@ was ranked low and then dropped by the shared-word check.
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
@@ -77,6 +78,15 @@ class NoteTitleTests(unittest.TestCase):
         context = self.ask("What is the budget in Harbor in Autumn?", recall(vault_hit("p", 0.7, late)))
         self.assertIn("links the old piers", context)
         self.assertIn("forty hours", context)
+
+    def test_evidence_says_the_vault_is_accessible_and_where_the_note_is(self):
+        self.note("Me/Harbor in Autumn.md")
+        self.note("Me/The Night Ledger.md", "Entry with an accent: caf\u00e9. " * 400)
+        whole = self.ask("Search my vault especially harbor in autumn. Suggest two ideas")
+        self.assertIn("You have access to this vault", whole)
+        self.assertIn('"excerpt_only": false', whole)
+        self.assertIn(str(self.vault / "Me/Harbor in Autumn.md"), json.loads(whole.splitlines()[-2])[0]["full_path"])
+        self.assertIn('"excerpt_only": true', self.ask("Search my vault for the night ledger"))
 
     def test_longest_title_wins_and_articles_are_optional(self):
         self.note("Kettle.md")

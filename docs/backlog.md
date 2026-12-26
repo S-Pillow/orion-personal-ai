@@ -18,6 +18,8 @@ The one list of what is left. Last updated 2026-12-25. Add new work here, and re
 
 - `orion_vault_retrieve` in `orion-vault-actions`: give the clear errors that the recall injector now gives.
 - Rein in Orion's broad file search when no note matches.
+- Orion saves skills to its own library without being asked. Decide whether to turn on Hermes' approval step (`skills.write_approval`).
+- Hermes' bundled Obsidian skill looks in `Documents\Obsidian Vault` because `OBSIDIAN_VAULT_PATH` is not set. Point it at the real vault or turn the skill off.
 - Check that old "couldn't find it" chat records rank below the notes themselves.
 - `scripts/iai/stage_query_330.py` refuses the hook installed by #109. Update or retire it.
 - Replace `iai-hidden.vbs` before Windows removes VBScript. Hermes' gateway launcher has the same dependency.
