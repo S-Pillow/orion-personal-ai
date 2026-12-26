@@ -87,6 +87,9 @@ class NoteTitleTests(unittest.TestCase):
         self.assertIn('"excerpt_only": false', whole)
         self.assertIn(str(self.vault / "Me/Harbor in Autumn.md"), json.loads(whole.splitlines()[-2])[0]["full_path"])
         self.assertIn('"excerpt_only": true', self.ask("Search my vault for the night ledger"))
+        # A note a few characters over the limit loses its end, so it is partial.
+        self.note("Blue Kettle Club.md", "x" * (plugin.MAX_SOURCE_CHARS - 1) + "\nTotal: $500")
+        self.assertIn('"excerpt_only": true', self.ask("Search my vault for blue kettle club"))
 
     def test_longest_title_wins_and_articles_are_optional(self):
         self.note("Kettle.md")

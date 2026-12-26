@@ -774,11 +774,12 @@ def _clarify_context() -> str:
 
 
 def _is_excerpt(relative: str, content: str) -> bool:
-    """True unless the content is the whole note. Bytes, since that is what stat gives."""
+    """True unless the content is exactly the whole note, ignoring outer blank space."""
     try:
-        return (_vault_root() / relative).stat().st_size > len(content.encode("utf-8")) + 16
-    except OSError:
+        note = (_vault_root() / relative).read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
         return True
+    return note.strip() != content.strip()
 
 
 def _evidence_context(
