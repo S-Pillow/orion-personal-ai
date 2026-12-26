@@ -65,3 +65,9 @@ Run `probe_vault_conversation_windows.py --model` (#98) with injector 0.3.0 on W
 - **Measurement.** Exact counts are unchanged from 0.4.0: design 43 of 45, held-out 31 of 32. Neither set tests title-only questions; `test_dc02_note_titles.py` covers those.
 
 Limits: a misspelled or partial title still depends on iai. A multi-word title made of everyday words matches whenever that phrase is typed, and then other notes are not searched for that message.
+
+## 0.5.1 (2026-12-26): evidence supplied, then ignored
+
+On the live PC a "search my vault" request received relevant evidence, yet the answer said the vault could not be accessed. The transcript shows why: the model took "search" as an instruction to search again, passed the evidence's relative path to `search_files`, which looks from a different folder, found nothing, and reported no access.
+
+The evidence now says that the vault is accessible, that it has already been searched for this turn, and which excerpts are partial. It gives each note's full path for `read_file`. This makes the instruction clear; a small model can still ignore it.

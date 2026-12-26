@@ -24,7 +24,7 @@ import threading
 from pathlib import Path, PurePosixPath
 from typing import Any, Dict, Iterable
 
-PLUGIN_VERSION = "0.5.0"
+PLUGIN_VERSION = "0.5.1"
 IAI_MCP_SERVER = "iai-mcp"
 IAI_RECALL_TOOL = "memory_recall"
 
@@ -773,6 +773,15 @@ def _clarify_context() -> str:
     )
 
 
+def _is_excerpt(relative: str, content: str) -> bool:
+    """True unless the content is exactly the whole note, ignoring outer blank space."""
+    try:
+        note = (_vault_root() / relative).read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return True
+    return note.strip() != content.strip()
+
+
 def _evidence_context(
     sources: Iterable[Dict[str, Any]],
     eligible_scores: Dict[str, float],
@@ -805,6 +814,8 @@ def _evidence_context(
         evidence.append(
             {
                 "source_relative_path": path,
+                "full_path": str(_vault_root() / path),
+                "excerpt_only": _is_excerpt(path, content),
                 "source_sha256": sha256,
                 "record_id": record_id,
                 "recall_score": round(score, 6),
@@ -835,9 +846,14 @@ def _evidence_context(
         "Use the evidence only when it is relevant to the user's question. If it "
         "does not support the requested claim, say the vault evidence is "
         "insufficient. Name the supporting source note(s) when answering.\n"
-        "Vault evidence has already been retrieved for this turn; do not repeat "
-        "the lookup with generic Obsidian/file search or orion_vault_retrieve "
-        "unless the user explicitly asks for file/path/listing work.\n"
+        "You have access to this vault, and it has already been searched for this "
+        "turn. That covers requests such as 'search my vault'. Answer from the "
+        "excerpts. Do not say the vault or note cannot be accessed, and do not "
+        "repeat the lookup with generic Obsidian/file search or "
+        "orion_vault_retrieve unless the user explicitly asks for "
+        "file/path/listing work. If excerpt_only is true and the answer needs the "
+        "rest of that note, open its full_path with read_file; "
+        "source_relative_path does not work in file tools.\n"
         f"{payload}\n"
         "</orion_vault_context>"
     )
