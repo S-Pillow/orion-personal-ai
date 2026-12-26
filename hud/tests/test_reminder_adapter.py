@@ -14,8 +14,6 @@ HUD_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HUD_ROOT))
 
 from reminder_adapter import (  # noqa: E402
-    EXPECTED_HERMES_HEAD,
-    EXPECTED_HERMES_VERSION,
     REMINDER_DELIVERY_TARGET,
     ReminderAdapter,
     ReminderAdapterUnavailable,
@@ -24,10 +22,13 @@ from reminder_adapter import (  # noqa: E402
     ReminderNotFound,
     CompanionJobs,
     configured_channel,
-    QUALIFIED_SOURCES,
+    QUALIFIED_RELEASES,
     read_git_head,
     validate_hermes_compatibility,
 )
+
+EXPECTED_HERMES_HEAD = "4f19896848cf7d09d934ec99c12f1c2e6c7de6ec"
+EXPECTED_HERMES_VERSION = "1.1.1"
 from reminder_projection import (  # noqa: E402
     ORION_REMINDER_PREFIX,
     ReminderProjectionError,
@@ -490,12 +491,13 @@ class ReminderCompatibilityGateTests(unittest.TestCase):
             (root / ".git/HEAD").write_text(EXPECTED_HERMES_HEAD)
             stamp = root / "install-stamp.json"
             stamp.write_text(json.dumps({"baseVersion": EXPECTED_HERMES_VERSION, "commit": EXPECTED_HERMES_HEAD}))
-            paths = list(QUALIFIED_SOURCES)
+            sources = QUALIFIED_RELEASES[EXPECTED_HERMES_HEAD]["sources"]
+            paths = list(sources)
             for rel in paths:
                 source = root / rel
                 source.parent.mkdir(exist_ok=True, parents=True)
                 source.write_bytes(rel.encode())
-            with patch.dict(QUALIFIED_SOURCES, {p: hashlib.sha256(p.encode()).hexdigest() for p in paths}):
+            with patch.dict(sources, {p: hashlib.sha256(p.encode()).hexdigest() for p in paths}):
                 validate_hermes_compatibility(root)
                 for rel in paths:
                     with self.subTest(rel=rel):
@@ -506,6 +508,24 @@ class ReminderCompatibilityGateTests(unittest.TestCase):
                 stamp.write_text('{"baseVersion":"0.20.6"}')
                 with self.assertRaises(ReminderAdapterUnavailable):
                     validate_hermes_compatibility(root)
+
+    def test_each_qualified_release_is_accepted_only_as_itself(self):
+        self.assertEqual({r["version"] for r in QUALIFIED_RELEASES.values()}, {"1.0.4", "1.1.1"})
+        first, second = QUALIFIED_RELEASES
+        self.assertEqual(set(QUALIFIED_RELEASES[first]["sources"]), set(QUALIFIED_RELEASES[second]["sources"]))
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / ".git").mkdir()
+            for head, release in QUALIFIED_RELEASES.items():
+                (root / ".git/HEAD").write_text(head)
+                with patch.dict(release["sources"], clear=True):
+                    for version in ("1.0.4", "1.1.0", "1.1.1"):
+                        (root / "install-stamp.json").write_text(json.dumps({"baseVersion": version, "commit": head}))
+                        if version == release["version"]:
+                            self.assertEqual(validate_hermes_compatibility(root), (head, version))
+                        else:
+                            with self.assertRaises(ReminderAdapterUnavailable):
+                                validate_hermes_compatibility(root)
 
     def test_read_only_ledger_filters_orders_and_reports_corruption(self):
         with TemporaryDirectory() as tmp:
@@ -570,7 +590,8 @@ class ReminderCompatibilityGateTests(unittest.TestCase):
             return 200, "application/json", json.dumps(data).encode()
         jobs = CompanionJobs(request, Path("."), channel)
         adapter = ReminderAdapter(cronjob_fn=jobs, latest_executions_fn=lambda ids: {},
-                                  list_executions_fn=lambda **kw: [])
+                                  list_executions_fn=lambda **kw: [],
+                                  hermes_head=EXPECTED_HERMES_HEAD, hermes_version=EXPECTED_HERMES_VERSION)
         item = adapter.create_reminder({"title": "check", "message": "hidden", "schedule": "30m"})
         result = adapter.list_reminders()
         self.assertEqual(result["count"], 1)
