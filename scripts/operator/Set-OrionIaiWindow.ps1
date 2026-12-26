@@ -2,6 +2,7 @@
 #   Set-OrionIaiWindow.ps1          hide it
 #   Set-OrionIaiWindow.ps1 -Show    undo
 # Takes effect the next time iai starts. A running iai is not touched.
+# If it says "Access is denied", run it as administrator.
 [CmdletBinding()]
 param([switch]$Show)
 

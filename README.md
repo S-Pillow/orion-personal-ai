@@ -2,6 +2,8 @@
 
 Orion is a privacy-first, local-first personal AI companion for **native Windows 11**. The accepted foundation uses a pinned Hermes Agent runtime, the named `companion` profile, a local Ollama model, Discord, a loopback Hermes API, native iai persistent memory, and an Orion-owned local HUD/presentation layer.
 
+**What is left to do:** [docs/backlog.md](docs/backlog.md)
+
 ## Controlling baseline
 
 The controlling product requirements document is **ORION — Master PRD v2.9**, approved 2026-09-24.

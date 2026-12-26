@@ -100,6 +100,8 @@ Obsidian's vault root is `C:\Personal`; the DC-02 import reads only `C:\Personal
 
 ## 5. What's left, in priority order
 
+**Superseded 2026-12-25 by [the backlog](../backlog.md).** Kept as a record.
+
 Steps that write to the PC are marked **[approval]**.
 
 1. ~~Merge #105~~ (done; #106 too).
