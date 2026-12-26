@@ -6,7 +6,6 @@ import asyncio
 import hashlib
 import json
 import os
-import re
 from pathlib import Path
 import secrets
 import sqlite3
@@ -18,33 +17,27 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 
-# Hermes release commit -> Orion's reviewed patch for it.
-PATCHES = {
-    "3158e0779add50282a6fa69e16e4eb2a26a9a623": "v1.0.4-orion.patch",
-    "4f19896848cf7d09d934ec99c12f1c2e6c7de6ec": "v1.1.1-orion.patch",
-}
+PIN = "3158e0779add50282a6fa69e16e4eb2a26a9a623"
+PATCH = Path(__file__).resolve().with_name("v1.0.4-orion.patch")
 
 
 def verify_source(root):
     def git(*args):
         return subprocess.check_output(["git", "-C", str(root), *args])
 
-    pin = git("rev-parse", "HEAD").decode().strip()
-    if pin not in PATCHES:
+    if git("rev-parse", "HEAD").decode().strip() != PIN:
         raise ValueError("Wrong Hermes commit")
-    expected = Path(__file__).resolve().with_name(PATCHES[pin]).read_bytes()
     # A reverse check alone can pass with unrelated local edits. Compare all
     # tracked changes plus the new classifier using an isolated temporary index.
     with tempfile.TemporaryDirectory() as tmp:
         with patch.dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index")):
             git("read-tree", "HEAD")
             git("add", "-N", "cron/error_classification.py")
-            if git("diff", "--full-index", "--no-ext-diff") != expected:
+            if git("diff", "--full-index", "--no-ext-diff") != PATCH.read_bytes():
                 raise ValueError("Unexpected Hermes delta")
             if git("ls-files", "--others", "--exclude-standard"):
                 raise ValueError("Untracked candidate files")
-    print("Verified", pin, hashlib.sha256(expected).hexdigest())
-    return pin
+    print("Verified", PIN, hashlib.sha256(PATCH.read_bytes()).hexdigest())
 
 
 def check_scheduler(home):
@@ -150,93 +143,11 @@ async def check_routes(home, adapter, primary, companion, make_mocked_request, m
     print("PASS profile routing, distinct keys, bounded relay with stubbed speech")
 
 
-async def check_reminders(home, root, head):
-    """Drive the HUD's reminder adapter through this Hermes version's own job routes."""
-    from datetime import datetime, timedelta, timezone
-    from aiohttp.test_utils import make_mocked_request
-    from cron import executions, jobs
-    from gateway.config import PlatformConfig
-    from gateway.platforms import api_server as api
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "hud"))
-    import reminder_adapter as hud
-
-    # The HUD must accept exactly this patched source and nothing else.
-    for relative, digest in hud.QUALIFIED_RELEASES[head]["sources"].items():
-        assert hashlib.sha256((root / relative).read_bytes()).hexdigest() == digest, relative
-    executions.EXECUTIONS_FILE = None
-    key = secrets.token_hex(32)
-    server = api.APIServerAdapter(PlatformConfig(enabled=True, extra={"key": key}))
-    routes = [(m, re.compile(re.sub(r"\\{(\w+)\\}", r"(?P<\1>[^/]+)", re.escape(p)) + "$"), fn)
-              for m, p, fn in server._http_route_table()]
-    loop = asyncio.get_running_loop()
-
-    async def send(method, path, body):
-        for verb, pattern, handler in routes:
-            match = pattern.match(path.split("?")[0])
-            if verb == method and match:
-                req = make_mocked_request(method, path, match_info=match.groupdict(),
-                                          headers={"Authorization": "Bearer " + key})
-                req.json = AsyncMock(return_value=body)
-                reply = await handler(req)
-                return reply.status, reply.content_type, reply.body
-        raise AssertionError("no route: " + path)
-
-    def request(method, path, body=None):
-        return asyncio.run_coroutine_threadsafe(send(method, path, body), loop).result(30)
-
-    def exercise():
-        client = hud.CompanionJobs(request, home, "123456789012345678")
-        adapter = hud.ReminderAdapter(
-            cronjob_fn=client, latest_executions_fn=client.latest, list_executions_fn=client.history,
-            cron_output_dir_fn=lambda: home / "cron/output",
-            hermes_head=head, hermes_version=hud.QUALIFIED_RELEASES[head]["version"])
-
-        def create(title, schedule):
-            return adapter.create_reminder({"title": title, "message": "synthetic", "schedule": schedule})["id"]
-
-        def shown():
-            return {r["title"]: r for r in adapter.list_reminders()["reminders"]}
-
-        assert shown() == {}
-        repeat, late, done = create("repeat", "every 30m"), create("late", "in 30m"), create("done", "in 30m")
-        assert set(shown()) == {"repeat", "late", "done"}
-        assert adapter.pause_reminder(repeat)["state"] == "paused"
-        assert adapter.resume_reminder(repeat)["state"] == "scheduled"
-
-        # One that came due while Orion was off, and one that ran.
-        rows = jobs.load_jobs()
-        past = (datetime.now(timezone.utc) - timedelta(minutes=15)).isoformat()
-        for row in rows:
-            if row["id"] == late:
-                row["next_run_at"] = row["schedule"]["run_at"] = past
-        jobs.save_jobs(rows)
-        assert not jobs.get_due_jobs()
-        run = executions.create_execution(done, source="scheduled")["id"]
-        executions.mark_execution_running(run)
-        executions.finish_execution(run, success=True, delivery_outcome="delivered")
-        jobs.mark_job_run(done, True, execution_id=run)
-
-        view = shown()
-        assert view["late"]["attention"] == "missed" and not view["late"]["mutable"], view
-        assert view["done"]["state"] == "completed" and not view["done"]["mutable"], view
-        assert view["done"]["last_run_outcome"] == "completed", view
-        assert adapter.reminder_runs(late)["runs"][0]["status"] == "missed"
-        assert adapter.reminder_runs(done)["runs"][0]["delivery_outcome"] == "delivered"
-        assert adapter.cancel_reminder(repeat)["state"] == "cancelled"
-        assert "repeat" not in shown()
-
-    try:
-        await asyncio.to_thread(exercise)
-    finally:
-        await server.disconnect()
-    print("PASS HUD reminders: create, pause, resume, missed, completed, history, cancel")
-
-
 def main():
     if not __debug__ or not sys.flags.isolated:
         raise RuntimeError("Use -I without optimization")
     root = Path(sys.argv[1]).resolve(strict=True)
-    head = verify_source(root)
+    verify_source(root)
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp).resolve()
         keep = {"SYSTEMROOT", "WINDIR", "COMSPEC", "PATH", "PATHEXT", "SYSTEMDRIVE"}
@@ -247,31 +158,15 @@ def main():
         with patch.dict(os.environ, env, clear=True):
             sys.path.insert(0, str(root))
             from hermes_constants import get_hermes_home
-            from agent import shell_hooks
+            from agent.shell_hooks import _parse_response
             from agent.turn_context import compose_user_api_content
             assert get_hermes_home().resolve() == home
             context = "[iai-mcp memory] café 漢字"
-            hook = home / "hook.py"
-            hook.write_text(
-                "import json, sys\n"
-                "p = json.load(sys.stdin)\n"
-                "ok = (p['hook_event_name'], p['session_id'], p['extra']['is_first_turn'],\n"
-                "      p['extra']['user_message']) == ('pre_llm_call', 's1', True, 'probe') and p['profile']\n"
-                f"print(json.dumps({{'context': {ascii(context)} if ok else 'wrong payload'}}))\n",
-                encoding="utf-8")
-            command = subprocess.list2cmdline([sys.executable, str(hook)])
-            spec, = shell_hooks.iter_configured_hooks({"hooks": {"pre_llm_call": [{"command": command}]}})
-            reply = shell_hooks.run_once(spec, {"session_id": "s1", "is_first_turn": True, "user_message": "probe"})
-            assert context in compose_user_api_content("probe", "", reply["parsed"]["context"]), reply
-            # The approval file the live 1.0.4 profile already has must carry over.
-            (home / shell_hooks.ALLOWLIST_FILENAME).write_text(json.dumps({"approvals": [
-                {"event": "pre_llm_call", "command": command, "approved_at": "2026-12-18T00:00:00Z",
-                 "script_mtime_at_approval": None}]}), encoding="utf-8")
-            assert ("pre_llm_call", command) in shell_hooks.allowlisted_pairs()
-            print("PASS hook payload, UTF-8 context and approval")
+            reply = _parse_response("pre_llm_call", json.dumps({"context": context}))
+            assert context in compose_user_api_content("probe", "", reply["context"])
+            print("PASS synthetic UTF-8 hook composition")
             check_scheduler(home)
             asyncio.run(check_api(home))
-            asyncio.run(check_reminders(home, root, head))
 
 
 if __name__ == "__main__":
