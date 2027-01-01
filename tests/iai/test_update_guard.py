@@ -22,13 +22,16 @@ NOTICE = ("_iai-pme 9.9.9 is available (installed 3.3.0) \u2014 "
 
 class FakeHermes:
     def __init__(self, config, rules=None, blocks=True, saves=True):
-        self.config, self.rules, self.blocks, self.saves = config, rules or [], blocks, saves
+        self.path, self.rules, self.blocks, self.saves = config, rules or [], blocks, saves
+
+    def config(self):
+        return self.path
 
     def deny(self):
         return self.rules
 
     def set_deny(self, rules):
-        self.config.write_bytes(b"changed by Hermes")
+        self.path.write_bytes(b"changed by Hermes")
         if not self.saves:
             raise RuntimeError("Hermes did not save approvals.deny")
         self.rules = rules
@@ -120,6 +123,14 @@ class UpdateGuardTests(unittest.TestCase):
                 run()
             self.assertFalse((Path(root) / "backups").exists())
             self.assertEqual(config.read_bytes(), b"original config")
+
+    def test_another_profile_is_refused_before_any_change(self):
+        with TemporaryDirectory() as root, TemporaryDirectory() as other:
+            (hook, _), _ = self.install(root)
+            (_, elsewhere), _ = self.install(other)
+            with self.assertRaisesRegex(ValueError, "different COMPANION"):
+                guard.install(hook.parents[1], Path(root) / "backups", FakeHermes(elsewhere))
+            self.assertEqual((hook.read_bytes(), elsewhere.read_bytes()), (SOURCE, b"original config"))
 
 
 if __name__ == "__main__":

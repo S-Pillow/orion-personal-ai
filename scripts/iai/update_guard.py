@@ -85,6 +85,9 @@ class Hermes:
                               encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL,
                               env={**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"})
 
+    def config(self) -> Path:
+        return Path(self.run("config", "path").stdout.strip())
+
     def deny(self) -> object:
         result = self.run("config", "get", "approvals.deny", "--json")
         if result.returncode:
@@ -111,6 +114,8 @@ def write(path: Path, data: bytes) -> None:
 
 def install(profile: Path, backups: Path, hermes: Hermes) -> Path:
     hook, config = profile / "agent-hooks" / HOOK, profile / "config.yaml"
+    if not config.is_file() or not hermes.config().samefile(config):
+        raise ValueError("Hermes uses a different COMPANION profile; nothing was changed")
     before = {path: path.read_bytes() for path in (hook, config)}
     new_hook, rules = guarded(before[hook]), merged(hermes.deny())
 
