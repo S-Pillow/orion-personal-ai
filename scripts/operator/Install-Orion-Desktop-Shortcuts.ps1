@@ -34,6 +34,7 @@ foreach ($requiredPath in @(
     (Join-Path $sourceHudStatic "phase4-voice.js"),
     (Join-Path $sourceHudStatic "phase4-voice.css"),
     $sourceHudProjection,
+    (Join-Path $sourceHudRoot "iai_version.py"),
     (Join-Path $sourceHudRoot "reminder_adapter.py"),
     (Join-Path $sourceHudRoot "reminder_projection.py"),
     (Join-Path $sourceHudStatic "index.html")
@@ -64,7 +65,7 @@ Copy-Item -LiteralPath $sourceIaiWindow, $sourceIaiHidden -Destination $InstallD
 Copy-Item -LiteralPath $sourceHudBridge -Destination $hudBridgeDest -Force
 Copy-Item -LiteralPath $sourceVoiceBridge -Destination $hudInstallRoot -Force
 Copy-Item -LiteralPath $sourceHudProjection -Destination $hudProjectionDest -Force
-foreach ($module in @("reminder_adapter.py", "reminder_projection.py")) {
+foreach ($module in @("iai_version.py", "reminder_adapter.py", "reminder_projection.py")) {
     Copy-Item -LiteralPath (Join-Path $sourceHudRoot $module) -Destination $hudInstallRoot -Force
 }
 Copy-Item -Path (Join-Path $sourceHudStatic "*") -Destination $hudStaticDest -Recurse -Force

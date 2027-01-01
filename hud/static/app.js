@@ -2,6 +2,7 @@
 
 import { installCorePresence } from "./core-state.js";
 import { installLivingFace } from "./living-face.js";
+import { renderMemoryVersion } from "./memory-version.js";
 import { installObservatorySky } from "./observatory-sky.js";
 import { installWorkspaceController } from "./workspace-state.js";
 import { installSummonController } from "./summon-state.js";
@@ -2037,6 +2038,16 @@ async function refreshDiscovery() {
   syncSystemWorkspace();
 }
 
+async function refreshMemoryVersion() {
+  let payload = null;
+  try {
+    payload = await api("/api/orion/iai-version");
+  } catch {
+    // Shown as "not available"; memory itself does not depend on this.
+  }
+  renderMemoryVersion(payload);
+}
+
 async function refreshStatus(loadCurrentSession = false) {
   try {
     const payload = await api("/api/orion/status");
@@ -2549,3 +2560,5 @@ armReconnectInterlockFromLocator();
 updateRunControls();
 refreshStatus(true);
 setInterval(refreshStatus, 15000);
+refreshMemoryVersion();
+setInterval(refreshMemoryVersion, 60 * 60 * 1000);

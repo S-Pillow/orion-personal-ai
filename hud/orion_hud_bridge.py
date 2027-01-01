@@ -33,6 +33,7 @@ from action_projection import (
     project_transcript_payload,
 )
 
+from iai_version import memory_version
 from reminder_adapter import (
     ReminderAdapterError,
     ReminderAdapterUnavailable,
@@ -64,6 +65,7 @@ STATIC_FILES = {
     "/living-face.js": ("living-face.js", "text/javascript; charset=utf-8"),
     "/living-face-motion.js": ("living-face-motion.js", "text/javascript; charset=utf-8"),
     "/living-face-shader.js": ("living-face-shader.js", "text/javascript; charset=utf-8"),
+    "/memory-version.js": ("memory-version.js", "text/javascript; charset=utf-8"),
     "/observatory-sky.js": ("observatory-sky.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/target-layout.css": ("target-layout.css", "text/css; charset=utf-8"),
@@ -470,6 +472,10 @@ class OrionHandler(BaseHTTPRequestHandler):
 
         if path == "/api/orion/status":
             self._handle_status()
+            return
+
+        if path == "/api/orion/iai-version":
+            self._send_json(200, memory_version())
             return
 
         if path == "/api/orion/reminders":

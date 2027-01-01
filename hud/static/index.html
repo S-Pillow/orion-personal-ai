@@ -83,7 +83,7 @@
         </div>
         <dl class="context-facts">
           <div><dt>Authority</dt><dd>iai</dd></div>
-          <div><dt>Baseline</dt><dd>iai-pme 3.0.8</dd></div>
+          <div><dt>Installed</dt><dd data-iai-version>checking</dd></div>
         </dl>
       </section>
 
@@ -611,12 +611,22 @@
             <span class="workspace-badge">IAI AUTHORITATIVE</span>
           </div>
 
+          <aside id="memoryUpdate" class="memory-update" role="status" hidden>
+            <h2 id="memoryUpdateTitle"></h2>
+            <p id="memoryUpdateDetail"></p>
+            <a
+              href="https://github.com/CodeAbra/iai-personal-memory-engine/blob/main/CHANGELOG.md"
+              target="_blank"
+              rel="noopener noreferrer"
+            >See what changed</a>
+          </aside>
+
           <div class="memory-grid">
             <article class="workspace-card memory-card">
               <h2>AUTHORITY</h2>
               <dl class="status-list workspace-status-list">
                 <div><dt>Memory owner</dt><dd>iai</dd></div>
-                <div><dt>Accepted baseline</dt><dd>iai-pme 3.0.8</dd></div>
+                <div><dt>Installed version</dt><dd data-iai-version>checking</dd></div>
                 <div><dt>Persistence</dt><dd>encrypted local store</dd></div>
                 <div><dt>Orion role</dt><dd>presentation + handoff</dd></div>
               </dl>
@@ -653,9 +663,9 @@
             <article class="workspace-card memory-card memory-provenance-card">
               <h2>PROVENANCE</h2>
               <p>
-                Baseline and handoff details shown here come from the accepted
-                Orion iai 3.0.8 installation contract. Brain reachability is
-                intentionally not inferred from this static Lens.
+                The version is read from the iai installed on this PC. iai
+                itself looks for new releases once a day. Brain reachability
+                is intentionally not inferred from this Lens.
               </p>
               <span class="memory-note">LINK ONLY // NO PROCESS AUTHORITY</span>
             </article>
