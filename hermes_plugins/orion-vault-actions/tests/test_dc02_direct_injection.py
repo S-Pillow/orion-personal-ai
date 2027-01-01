@@ -155,9 +155,10 @@ class DC02DirectInjectionTests(unittest.TestCase):
         self.assertEqual([call[1] for call in ctx.mcp_calls], [plugin.IAI_RECALL_TOOL])
 
     def test_duplicate_exact_surface_fails_closed(self):
-        surface = "Repeated boilerplate chunk that appears in two notes. " * 3
-        self.note("A.md", surface)
-        self.note("B.md", surface)
+        surface = "Repeated boilerplate chunk that appears in many notes. " * 3
+        # Up to MAX_SOURCES copies are all supplied; see test_dc02_quoted_text.
+        for name in ("A.md", "B.md", "C.md", "D.md"):
+            self.note(name, surface)
         _, hook = self.hook([recall(vault_hit("r1", 0.90, surface))])
         result = hook(
             user_message="What did I write about repeated boilerplate?",

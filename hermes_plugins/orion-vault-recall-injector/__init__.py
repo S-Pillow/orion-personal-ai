@@ -24,7 +24,7 @@ import threading
 from pathlib import Path, PurePosixPath
 from typing import Any, Dict, Iterable
 
-PLUGIN_VERSION = "0.5.1"
+PLUGIN_VERSION = "0.5.2"
 IAI_MCP_SERVER = "iai-mcp"
 IAI_RECALL_TOOL = "memory_recall"
 
@@ -534,9 +534,13 @@ def _excerpt_around(text: str, surface: str) -> str:
     index = normal_text.find(normal_surface)
     if index < 0:
         return ""
+    return _excerpt_at(normal_text, index, len(normal_surface))
+
+
+def _excerpt_at(normal_text: str, index: int, length: int) -> str:
     if len(normal_text) <= MAX_SOURCE_CHARS:
         return normal_text
-    center = index + min(len(normal_surface), MAX_SOURCE_CHARS) // 2
+    center = index + min(length, MAX_SOURCE_CHARS) // 2
     start = max(0, center - MAX_SOURCE_CHARS // 2)
     end = min(len(normal_text), start + MAX_SOURCE_CHARS)
     start = max(0, end - MAX_SOURCE_CHARS)
@@ -580,28 +584,90 @@ def _resolve_current_vault_sources(eligible_hits: Iterable[Dict[str, Any]]) -> D
 
     sources: list[Dict[str, Any]] = []
     seen_paths: set[str] = set()
+    unplaced_score = 0.0
     for hit in hits:
-        record_id = str(hit["record_id"])
-        hit_matches = matches.get(record_id) or []
-        if len(hit_matches) != 1:
+        hit_matches = matches.get(str(hit["record_id"])) or []
+        if len(hit_matches) > MAX_SOURCES:
+            # Text repeated across many notes names none of them, but it still
+            # outranks weaker notes: see _supported_sources.
+            unplaced_score = max(unplaced_score, float(hit.get("score") or 0.0))
             continue
-        source = hit_matches[0]
-        key = str(source["source_relative_path"]).casefold()
-        if key in seen_paths:
-            continue
-        seen_paths.add(key)
-        sources.append(source)
-        if len(sources) >= MAX_SOURCES:
-            break
+        # A few notes holding the same text all support the answer.
+        for source in sorted(hit_matches, key=lambda item: item["source_relative_path"]):
+            key = str(source["source_relative_path"]).casefold()
+            if key not in seen_paths and len(sources) < MAX_SOURCES:
+                seen_paths.add(key)
+                sources.append(source)
 
     return {
         "status": "retrieved" if sources else "no_relevant",
         "sources": sources,
+        "unplaced_score": unplaced_score,
     }
 
 
 def _title_words(text: str) -> list[str]:
     return re.findall(r"[^\W_]+", text.casefold())
+
+
+# Text in double quotation marks. Shorter phrases are usually names or titles.
+_QUOTED_RE = re.compile(r'["\u201c\u201d\u201e\u00ab]([^"\u201c\u201d\u201e\u00ab\u00bb]+)["\u201c\u201d\u00bb]')
+MIN_QUOTED_WORDS = 4
+
+
+def _quoted_passages(question: str) -> list[str]:
+    return [passage for passage in _QUOTED_RE.findall(question)
+            if len(_title_words(passage)) >= MIN_QUOTED_WORDS]
+
+
+def _quoted_sources(question: str) -> list[Dict[str, Any]]:
+    """Notes that contain a passage the user typed in quotation marks.
+
+    Words must match in order; capitals, punctuation, line breaks and curly or
+    straight apostrophes do not matter.
+    """
+    patterns = [
+        re.compile(r"(?<![^\W_])" + r"[\W_]+".join(map(re.escape, re.findall(r"[^\W_]+", passage)))
+                   + r"(?![^\W_])", re.IGNORECASE)
+        for passage in _quoted_passages(question)
+    ]
+    sources: list[Dict[str, Any]] = []
+    others = 0
+    if not patterns:
+        return sources
+    for path, relative in sorted(_safe_markdown_files(_vault_root()), key=lambda item: item[1]):
+        try:
+            data = path.read_bytes()
+            text = _normalise_newlines(data.decode("utf-8"))
+        except (OSError, UnicodeDecodeError):
+            continue
+        match = next(filter(None, (pattern.search(text) for pattern in patterns)), None)
+        if match is None:
+            continue
+        if len(sources) >= MAX_SOURCES:
+            others += 1
+            continue
+        digest = hashlib.sha256(data).hexdigest()
+        sources.append({
+            "source_relative_path": relative,
+            "source_sha256": digest,
+            "record_id": f"quote:{digest[:16]}:{relative}",
+            "content": _excerpt_at(text, match.start(), match.end() - match.start()),
+            "match_method": "quoted_text",
+        })
+    for source in sources:
+        # The user asked about this text, so show what fits and say there is more.
+        source["other_notes_with_this_text"] = others
+    return sources
+
+
+def _named_sources(question: str, about_notes: bool) -> list[Dict[str, Any]]:
+    """Notes holding the quoted text, then notes named by title."""
+    sources = _quoted_sources(question)
+    held = {source["source_relative_path"] for source in sources}
+    sources += [source for source in _title_sources(question, about_notes)
+                if source["source_relative_path"] not in held]
+    return sources[:MAX_SOURCES]
 
 
 def _note_title(source: Dict[str, Any]) -> str:
@@ -613,9 +679,16 @@ def _title_sources(question: str, about_notes: bool) -> list[Dict[str, Any]]:
 
     iai indexes note text, not file names, so a note that never repeats its own
     title cannot be found by it. A one-word title ("Test") counts only when the
-    question asks about notes or knowledge.
+    question asks about notes or knowledge, and not inside a quoted passage,
+    where it is just one of the quoted words.
     """
     asked = _title_words(question)
+    quoted: set[int] = set()
+    for match in _QUOTED_RE.finditer(question):
+        first = len(_title_words(question[:match.start(1)]))
+        count = len(_title_words(match.group(1)))
+        if count >= MIN_QUOTED_WORDS:
+            quoted.update(range(first, first + count))
     found: list[tuple[int, int, str, Path]] = []
     for path, relative in _safe_markdown_files(_vault_root()):
         title = _title_words(path.stem)
@@ -625,6 +698,8 @@ def _title_sources(question: str, about_notes: bool) -> list[Dict[str, Any]]:
             continue
         size = len(title)
         for start in range(len(asked) - size + 1):
+            if size == 1 and start in quoted:
+                continue
             if asked[start:start + size] == title:
                 found.append((start, start + size, relative, path))
                 break
@@ -656,7 +731,7 @@ def _title_sources(question: str, about_notes: bool) -> list[Dict[str, Any]]:
 
 def _bounded_title_sources(question: str, about_notes: bool) -> list[Dict[str, Any]]:
     try:
-        return _EXECUTOR.submit(_title_sources, question, about_notes).result(
+        return _EXECUTOR.submit(_named_sources, question, about_notes).result(
             timeout=TITLE_TIMEOUT_SECONDS
         )
     except Exception as exc:  # the iai search still runs
@@ -738,6 +813,7 @@ def _supported_sources(
     sources: Iterable[Dict[str, Any]],
     eligible_scores: Dict[str, float],
     support_text: str,
+    unplaced_score: float = 0.0,
 ) -> list[Dict[str, Any]]:
     scored = [
         (eligible_scores[str(source.get("record_id") or "")], source)
@@ -747,7 +823,8 @@ def _supported_sources(
     ]
     if not scored:
         return []
-    best = max(score for score, _ in scored)
+    # Never offer a weaker note in place of a better match that was left out.
+    best = max(unplaced_score, *(score for score, _ in scored))
     cue_words = _content_words(support_text)
     kept = []
     for score, source in scored:
@@ -821,6 +898,8 @@ def _evidence_context(
                 "recall_score": round(score, 6),
                 "source_match": str(source.get("match_method") or ""),
                 "content": content,
+                **({"other_notes_with_this_text": source["other_notes_with_this_text"]}
+                   if source.get("other_notes_with_this_text") else {}),
             }
         )
         used_chars += len(content)
@@ -956,7 +1035,8 @@ def _pre_llm_call_handler(ctx: Any):
 
         eligible_scores = precheck.get("eligible_scores") or {}
         context = _evidence_context(
-            _supported_sources(retrieval.get("sources") or [], eligible_scores, support_text),
+            _supported_sources(retrieval.get("sources") or [], eligible_scores, support_text,
+                               float(retrieval.get("unplaced_score") or 0.0)),
             eligible_scores,
         )
         if not context:
