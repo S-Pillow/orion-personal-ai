@@ -10,6 +10,8 @@ on:
       - "scripts/hermes_upgrade/*.py"
       - "compat/hermes/**"
       - "hud/reminder_adapter.py"
+      - "scripts/iai/update_guard.py"
+      - "tests/iai/rehearse_update_guard.py"
       - ".github/workflows/hermes-upgrade.yml"
 
 permissions:
@@ -105,6 +107,9 @@ jobs:
 
       - name: Use 1.1.1, with the earlier chat and reminder
         run: python scripts\hermes_upgrade\ci_installed_home.py exercise 18813 --verify
+
+      - name: Stop Orion updating iai or Hermes by itself
+        run: python tests\iai\rehearse_update_guard.py
 
       - name: Undo
         run: |
