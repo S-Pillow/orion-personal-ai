@@ -51,8 +51,6 @@ class UIConvergenceContractTests(unittest.TestCase):
         self.assertIn(".core-stage.blink-closing .core-eye-lid-top", self.target)
 
     def test_visible_core_eyes_are_addressable_inline_svg(self):
-        hero = (STATIC / "orion-hero.svg").read_text(encoding="utf-8")
-        self.assertNotIn("core-eye", hero)
         self.assertIn('class="core-eye-aperture"', self.html)
         self.assertIn('class="core-eye-content core-eye-content-left"', self.html)
         self.assertIn('class="core-eye-content core-eye-content-right"', self.html)

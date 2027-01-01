@@ -61,10 +61,12 @@ STATIC_FILES = {
     "/workspace-state.js": ("workspace-state.js", "text/javascript; charset=utf-8"),
     "/summon-state.js": ("summon-state.js", "text/javascript; charset=utf-8"),
     "/provenance-state.js": ("provenance-state.js", "text/javascript; charset=utf-8"),
-    "/environment-data.js": ("environment-data.js", "text/javascript; charset=utf-8"),
+    "/living-face.js": ("living-face.js", "text/javascript; charset=utf-8"),
+    "/living-face-motion.js": ("living-face-motion.js", "text/javascript; charset=utf-8"),
+    "/living-face-shader.js": ("living-face-shader.js", "text/javascript; charset=utf-8"),
+    "/observatory-sky.js": ("observatory-sky.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/target-layout.css": ("target-layout.css", "text/css; charset=utf-8"),
-    "/orion-hero.svg": ("orion-hero.svg", "image/svg+xml"),
 }
 
 
