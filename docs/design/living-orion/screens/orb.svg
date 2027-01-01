@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640"  viewBox="0 0 320 320" focusable="false" aria-hidden="true">
+              <defs>
+                <!-- Continuous glass: no forehead ellipse or lower-face patch. -->
+                <radialGradient id="coreGlass" cx=".42" cy=".35" r=".66">
+                  <stop offset="0" stop-color="#0c222e"/>
+                  <stop offset=".44" stop-color="#07151e"/>
+                  <stop offset=".78" stop-color="#020a11"/>
+                  <stop offset="1" stop-color="#01050a"/>
+                </radialGradient>
+                <radialGradient id="coreEdgeLight" cx=".5" cy=".5" r=".5">
+                  <stop offset=".80" stop-color="#49cde6" stop-opacity="0"/>
+                  <stop offset=".94" stop-color="#49cde6" stop-opacity=".04"/>
+                  <stop offset="1" stop-color="#8cecff" stop-opacity=".32"/>
+                </radialGradient>
+                <linearGradient id="coreRimSpectrum" x1=".1" y1="0" x2=".85" y2="1">
+                  <stop offset="0" stop-color="#e7fcff"/>
+                  <stop offset=".24" stop-color="#70dcf7"/>
+                  <stop offset=".52" stop-color="#245b76"/>
+                  <stop offset=".75" stop-color="#59cee9"/>
+                  <stop offset="1" stop-color="#d5fbff"/>
+                </linearGradient>
+                <radialGradient id="coreEyeLight">
+                  <stop offset="0" stop-color="#eaffff"/>
+                  <stop offset=".12" stop-color="#c9f6ff"/>
+                  <stop offset=".45" stop-color="#4fcbe7"/>
+                  <stop offset="1" stop-color="#146988" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="coreLightSpill">
+                  <stop offset="0" stop-color="#66dfff" stop-opacity=".14"/>
+                  <stop offset="1" stop-color="#66dfff" stop-opacity="0"/>
+                </radialGradient>
+                <clipPath id="coreSphereClip"><circle cx="160" cy="160" r="121"/></clipPath>
+                <path id="coreEyeLeftShape" d="M86 148 C101 141 123 142 143 154 C125 166 102 165 86 148Z"/>
+                <path id="coreEyeRightShape" d="M234 148 C219 141 197 142 177 154 C195 166 218 165 234 148Z"/>
+                <clipPath id="coreEyeClipLeft"><use href="#coreEyeLeftShape"/></clipPath>
+                <clipPath id="coreEyeClipRight"><use href="#coreEyeRightShape"/></clipPath>
+                <!-- Masks stay fixed; only their black shutters move. -->
+                <mask id="coreLidMaskLeft" maskUnits="userSpaceOnUse" x="76" y="126" width="80" height="58">
+                  <rect x="76" y="126" width="80" height="58" fill="white"/>
+                  
+                  
+                </mask>
+                <mask id="coreLidMaskRight" maskUnits="userSpaceOnUse" x="164" y="126" width="80" height="58">
+                  <rect x="164" y="126" width="80" height="58" fill="white"/>
+                  
+                  
+                </mask>
+                <filter id="coreEyeGlow" x="-30%" y="-100%" width="160%" height="300%"><feGaussianBlur stdDeviation="1.25"/></filter>
+                <filter id="coreRimGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
+              </defs>
+
+              <!-- A quiet instrument-like orbit around the illuminated glass edge. -->
+              <g >
+                <circle fill="none" stroke="#71b9d2" stroke-width=".55" opacity=".2" cx="160" cy="160" r="148"/>
+                <path fill="none" stroke="#93d5e7" stroke-width=".7" opacity=".32" d="M27 111 A142 142 0 0 1 196 23 M293 209 A142 142 0 0 1 124 297"/>
+                <path fill="none" stroke="#b2ebf4" stroke-width=".8" opacity=".4" d="M160 9V16 M311 160H304 M160 311V304 M9 160H16"/>
+                <circle fill="none" stroke="url(#coreRimSpectrum)" stroke-width="7" opacity=".32" filter="url(#coreRimGlow)" cx="160" cy="160" r="127"/>
+                <circle fill="none" stroke="url(#coreRimSpectrum)" stroke-width="1.6" opacity=".92" cx="160" cy="160" r="127"/>
+                <path fill="none" stroke="#e1fbff" stroke-width="1.15" opacity=".75" d="M44 109 A127 127 0 0 1 161 33 M276 211 A127 127 0 0 1 159 287"/>
+              </g>
+              <g >
+                <circle stroke="#66b9d2" stroke-opacity=".22" stroke-width=".8" cx="160" cy="160" r="121" fill="url(#coreGlass)"/>
+                <circle  cx="160" cy="160" r="121" fill="url(#coreEdgeLight)"/>
+                <g  clip-path="url(#coreSphereClip)">
+                  <ellipse cx="113" cy="154" rx="55" ry="34" fill="url(#coreLightSpill)"/>
+                  <ellipse cx="207" cy="154" rx="55" ry="34" fill="url(#coreLightSpill)"/>
+                  <path fill="none" stroke="#acecff" stroke-width=".8" opacity=".14" d="M58 123 A109 109 0 0 1 124 55 M196 265 A111 111 0 0 0 261 196"/>
+                  <g fill="#bcefff" opacity=".26">
+                    <circle cx="119" cy="82" r=".65"/><circle cx="188" cy="73" r=".45"/>
+                    <circle cx="220" cy="110" r=".55"/><circle cx="82" cy="187" r=".4"/>
+                    <circle cx="134" cy="231" r=".65"/><circle cx="198" cy="217" r=".4"/>
+                  </g>
+                </g>
+                <circle fill="none" stroke="#9cdeed" stroke-width=".4" opacity=".16" cx="160" cy="160" r="119"/>
+
+                <g >
+                  <g  mask="url(#coreLidMaskLeft)">
+                    <use fill="#6ce5ff" opacity=".22" filter="url(#coreEyeGlow)" href="#coreEyeLeftShape"/>
+                    <use fill="#0b405c" stroke="#8cecff" stroke-width=".55" stroke-opacity=".45" href="#coreEyeLeftShape"/>
+                    <g  clip-path="url(#coreEyeClipLeft)">
+                      <g >
+                        <ellipse opacity=".95" cx="116" cy="153" rx="18" ry="12" fill="url(#coreEyeLight)"/>
+                        <ellipse fill="#d0f7ff" opacity=".75" cx="118" cy="153" rx="2.6" ry="5.5"/>
+                        <path fill="none" stroke="#81d7e8" stroke-width=".65" opacity=".35" d="M95 148 Q117 144 136 153"/>
+                      </g>
+                    </g>
+                  </g>
+                  <path opacity="0" d="M91 153 Q115 158 139 154"/>
+                </g>
+                <g >
+                  <g  mask="url(#coreLidMaskRight)">
+                    <use fill="#6ce5ff" opacity=".22" filter="url(#coreEyeGlow)" href="#coreEyeRightShape"/>
+                    <use fill="#0b405c" stroke="#8cecff" stroke-width=".55" stroke-opacity=".45" href="#coreEyeRightShape"/>
+                    <g  clip-path="url(#coreEyeClipRight)">
+                      <g >
+                        <ellipse opacity=".95" cx="204" cy="153" rx="18" ry="12" fill="url(#coreEyeLight)"/>
+                        <ellipse fill="#d0f7ff" opacity=".75" cx="202" cy="153" rx="2.6" ry="5.5"/>
+                        <path fill="none" stroke="#81d7e8" stroke-width=".65" opacity=".35" d="M225 148 Q203 144 184 153"/>
+                      </g>
+                    </g>
+                  </g>
+                  <path opacity="0" d="M229 153 Q205 158 181 154"/>
+                </g>
+              </g>
+            </svg>

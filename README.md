@@ -4,6 +4,8 @@ Orion is a privacy-first, local-first personal AI companion for **native Windows
 
 **What is left to do:** [docs/backlog.md](docs/backlog.md)
 
+**Where Orion's look is going:** [Living Orion](docs/design/living-orion/README.md), approved 2027-01-01
+
 ## Controlling baseline
 
 The controlling product requirements document is **ORION — Master PRD v2.9**, approved 2026-09-24.

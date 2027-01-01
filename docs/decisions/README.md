@@ -18,6 +18,7 @@ A decision marked **SUPERSEDED / HISTORICAL** remains useful evidence but must n
 
 Current examples:
 
+- `ADR-0002-living-orion-face.md` — **current** owner decision on Orion's face and look
 - `ADR-0001-s6-cap-kill-lifecycle.md` — **historical** Docker/s6 decision
 - `phase4-upstream-fork-strategy.md` — **historical** earlier Jarvis/Phase-4 execution strategy; the iai compatibility-fork concept remains useful
 - `source-reproducibility-and-rebuild.md` — **current**, updated for native Windows

@@ -1,5 +1,7 @@
 # Orion Final Interface Visual Contract
 
+> **2027-01-01:** [Living Orion](../design/living-orion/README.md) is the approved design for the face, background and main screen. This contract still controls the calm, the color meanings and truthfulness. Where the two differ on how Orion looks, follow Living Orion.
+
 Status: **OWNER-APPROVED VISUAL NORTH STAR / IMPLEMENTATION INCREMENTAL**
 
 Date: 2026-09-11
