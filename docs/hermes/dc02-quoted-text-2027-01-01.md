@@ -6,8 +6,8 @@
 
 **Change** (`orion-vault-recall-injector` 0.5.2):
 
-1. Text of four or more words in double quotation marks is searched for word for word in the current notes, whatever iai answers. Capitals, punctuation, line breaks and curly apostrophes do not matter.
+1. Text of four or more words in double quotation marks is searched for word for word in the current notes, whatever iai answers. Capitals, punctuation, line breaks and curly apostrophes do not matter. Up to three notes are supplied, with a count of any others that hold the same text.
 2. A one-word note title inside the quotation no longer counts as naming that note.
-3. Text found in two or three notes is supplied from all of them. In four or more it is still left out, as before, but weaker notes no longer take its place.
+3. For ordinary questions, text found in two or three notes is supplied from all of them. In four or more it is still left out, as before, but weaker notes no longer take its place.
 
 **Limits.** A passage remembered slightly wrong is not an exact match and still depends on iai. Single quotation marks are not recognised, because they look like apostrophes.

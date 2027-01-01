@@ -632,6 +632,7 @@ def _quoted_sources(question: str) -> list[Dict[str, Any]]:
         for passage in _quoted_passages(question)
     ]
     sources: list[Dict[str, Any]] = []
+    others = 0
     if not patterns:
         return sources
     for path, relative in sorted(_safe_markdown_files(_vault_root()), key=lambda item: item[1]):
@@ -643,6 +644,9 @@ def _quoted_sources(question: str) -> list[Dict[str, Any]]:
         match = next(filter(None, (pattern.search(text) for pattern in patterns)), None)
         if match is None:
             continue
+        if len(sources) >= MAX_SOURCES:
+            others += 1
+            continue
         digest = hashlib.sha256(data).hexdigest()
         sources.append({
             "source_relative_path": relative,
@@ -651,8 +655,9 @@ def _quoted_sources(question: str) -> list[Dict[str, Any]]:
             "content": _excerpt_at(text, match.start(), match.end() - match.start()),
             "match_method": "quoted_text",
         })
-        if len(sources) >= MAX_SOURCES:
-            break
+    for source in sources:
+        # The user asked about this text, so show what fits and say there is more.
+        source["other_notes_with_this_text"] = others
     return sources
 
 
@@ -677,11 +682,13 @@ def _title_sources(question: str, about_notes: bool) -> list[Dict[str, Any]]:
     question asks about notes or knowledge, and not inside a quoted passage,
     where it is just one of the quoted words.
     """
-    everything = _title_words(question)
-    unquoted = question
-    for passage in _quoted_passages(question):
-        unquoted = unquoted.replace(passage, " ")
-    outside = _title_words(unquoted)
+    asked = _title_words(question)
+    quoted: set[int] = set()
+    for match in _QUOTED_RE.finditer(question):
+        first = len(_title_words(question[:match.start(1)]))
+        count = len(_title_words(match.group(1)))
+        if count >= MIN_QUOTED_WORDS:
+            quoted.update(range(first, first + count))
     found: list[tuple[int, int, str, Path]] = []
     for path, relative in _safe_markdown_files(_vault_root()):
         title = _title_words(path.stem)
@@ -690,8 +697,9 @@ def _title_sources(question: str, about_notes: bool) -> list[Dict[str, Any]]:
         if not _content_words(" ".join(title)) or (len(title) == 1 and not about_notes):
             continue
         size = len(title)
-        asked = outside if size == 1 else everything
         for start in range(len(asked) - size + 1):
+            if size == 1 and start in quoted:
+                continue
             if asked[start:start + size] == title:
                 found.append((start, start + size, relative, path))
                 break
@@ -890,6 +898,8 @@ def _evidence_context(
                 "recall_score": round(score, 6),
                 "source_match": str(source.get("match_method") or ""),
                 "content": content,
+                **({"other_notes_with_this_text": source["other_notes_with_this_text"]}
+                   if source.get("other_notes_with_this_text") else {}),
             }
         )
         used_chars += len(content)

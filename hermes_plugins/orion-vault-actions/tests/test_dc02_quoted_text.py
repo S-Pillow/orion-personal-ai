@@ -50,6 +50,22 @@ class QuotedTextTests(unittest.TestCase):
         self.assertEqual(self.paths(self.ask(ASK)), ["Ada.md"])
         self.assertEqual(self.paths(self.ask("What do my notes say under today?")), ["Today.md"])
 
+    def test_a_one_word_note_named_after_a_quote_is_kept(self):
+        self.note("Blue Kettle Club.md")
+        self.note("Budget.md")
+        context = self.ask('In my notes, compare "Blue Kettle Club has a meeting" with Budget')
+        self.assertEqual(self.paths(context), ["Blue Kettle Club.md", "Budget.md"])
+
+    def test_more_notes_than_fit_are_counted(self):
+        for number in range(5):
+            self.note(f"Copy {number}.md", QUOTE)
+        context = self.ask(ASK)
+        self.assertEqual(len(self.paths(context)), 3)
+        self.assertIn('"other_notes_with_this_text": 2', context)
+        (self.vault / "Copy 3.md").unlink()
+        (self.vault / "Copy 4.md").unlink()
+        self.assertNotIn("other_notes_with_this_text", self.ask(ASK))
+
     def test_quote_in_a_long_note_is_inside_the_excerpt(self):
         self.note("All quotes.md", "Filler line.\n" * 900 + QUOTE + "\n\u2014 Ada Fenwick\n" + "Filler line.\n" * 900)
         context = self.ask(ASK)

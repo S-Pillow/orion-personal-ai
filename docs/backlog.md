@@ -14,8 +14,9 @@ The one list of what is left. Last updated 2026-12-26. Add new work here, and re
 ## Smaller fixes
 
 - `orion_vault_retrieve` in `orion-vault-actions`: give the clear errors that the recall injector now gives.
-- **Orion answered a question with `[SILENT]`** (2027-01-01). That is Hermes' code for "send nothing". The likely source is the scheduling tool's description, which in Hermes 1.1.1 tells the model about it in every chat; 1.0.4's did not. Take it out of ordinary chats, and have the HUD say plainly that Orion gave no answer if it ever appears again. Scheduled jobs still need it.
+- **Orion answered a question with `[SILENT]`** (2027-01-01). That is Hermes' code for "send nothing". The source is not known: Hermes 1.1.1's scheduling tool mentions it, but that text is loaded only when Orion looks the tool up. Have the HUD say plainly that Orion gave no answer, and find where the model got it. Scheduled jobs still need it.
 - Rein in Orion's broad file search when no note matches.
+- **Reminders made in chat** go through Hermes' own scheduler tool. The Reminders tab lists only those made in the tab (`ORION_REMINDER_V1`), and a chat reminder reaches Discord only if Hermes has a Discord home channel. Make both ways show in the tab and use the configured reminder channel, and replace "scheduler state unknown" with the real state.
 - **Chat display:** Hermes' own retry note ("[System: The previous response was cut off…") appears as if Steven had typed it, and quoted lines show a raw `>`. Hide the first and format the second.
 - **Garbled tool commands:** on 2027-01-01 the local model wrote a malformed tool call (Ollama: "qwen3.5 tool call parsing failed"). Hermes reported it as a network error, retried, and it worked. Check how often it happens, and whether a newer Ollama fixes it.
 - Orion saves skills to its own library without being asked. Decide whether to turn on Hermes' approval step (`skills.write_approval`).
