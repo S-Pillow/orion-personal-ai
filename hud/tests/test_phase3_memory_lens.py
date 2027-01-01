@@ -46,7 +46,7 @@ class Phase3MemoryLensContractTests(unittest.TestCase):
         for token in (
             "MEMORY LENS",
             "iai Memory Authority",
-            "iai-pme 3.0.8",
+            "data-iai-version",
             "encrypted local store",
             "presentation + handoff",
             "IAI AUTHORITATIVE",
@@ -81,6 +81,9 @@ class Phase3MemoryLensContractTests(unittest.TestCase):
     def test_memory_lens_does_not_add_process_or_backend_authority(self):
         self.assertNotIn("127.0.0.1:4477", APP)
         self.assertNotIn("/api/orion/memory", APP)
+        # The version notice is a read: one GET, no options, no update control.
+        self.assertEqual(APP.count("iai-version"), 1)
+        self.assertIn('api("/api/orion/iai-version")', APP)
         self.assertNotIn("/api/orion/memory", BRIDGE)
         self.assertNotIn("window.open(", APP)
         self.assertNotIn("subprocess", APP)
