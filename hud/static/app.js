@@ -1,7 +1,8 @@
 "use strict";
 
 import { installCorePresence } from "./core-state.js";
-import { ORION_ENVIRONMENT_DATA_URI } from "./environment-data.js";
+import { installLivingFace } from "./living-face.js";
+import { installObservatorySky } from "./observatory-sky.js";
 import { installWorkspaceController } from "./workspace-state.js";
 import { installSummonController } from "./summon-state.js";
 import {
@@ -21,7 +22,7 @@ import {
 const $ = (id) => document.getElementById(id);
 
 const ui = {
-  sceneEnvironment: $("sceneEnvironment"),
+  observatorySky: $("observatorySky"),
   bridgeStatus: $("bridgeStatus"),
   hermesStatus: $("hermesStatus"),
   originStatus: $("originStatus"),
@@ -114,10 +115,6 @@ const ui = {
   footerSession: $("footerSession"),
 };
 
-if (ui.sceneEnvironment && ORION_ENVIRONMENT_DATA_URI) {
-  ui.sceneEnvironment.src = ORION_ENVIRONMENT_DATA_URI;
-}
-
 const state = {
   sessionId: localStorage.getItem("orion.hermesSession") || "",
   activeRunId: "",
@@ -183,6 +180,21 @@ const corePresence = installCorePresence(
   ui.coreStage,
   ui.coreState,
 );
+
+const observatorySky = installObservatorySky(
+  ui.observatorySky,
+  ui.coreStage.querySelector(".core-visual"),
+);
+
+// Presentation only: follows the Core state above and the elements named here.
+const livingFace = installLivingFace(ui.coreStage, {
+  workspace: ui.workspaceShell,
+  chat: ui.transcript,
+  work: ui.activity,
+  question: ui.approvalPanel,
+  composer: ui.messageInput,
+  onMove: observatorySky.shift,
+});
 
 const workspaceController = installWorkspaceController(
   ui.workspaceShell,
@@ -2162,6 +2174,7 @@ function handleStreamEvent(eventName, data, assistant) {
         }
         ui.transcript.scrollTop = ui.transcript.scrollHeight;
         if (firstDelta && !state.approvalEvent) corePresence.lookAt(ui.transcript);
+        livingFace.speak();
       }
 
       break;

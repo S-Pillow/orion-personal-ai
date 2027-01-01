@@ -8,21 +8,23 @@ HUD_ROOT = Path(__file__).resolve().parents[1]
 INDEX = (HUD_ROOT / "static" / "index.html").read_text(encoding="utf-8")
 STYLES = (HUD_ROOT / "static" / "styles.css").read_text(encoding="utf-8")
 TARGET = (HUD_ROOT / "static" / "target-layout.css").read_text(encoding="utf-8")
-HERO = (HUD_ROOT / "static" / "orion-hero.svg").read_text(encoding="utf-8")
-ENVIRONMENT_DATA = (HUD_ROOT / "static" / "environment-data.js").read_text(encoding="utf-8")
+SKY = (HUD_ROOT / "static" / "observatory-sky.js").read_text(encoding="utf-8")
 APP = (HUD_ROOT / "static" / "app.js").read_text(encoding="utf-8")
 
 
 class FinalVisualConvergenceContractTests(unittest.TestCase):
     def test_owner_target_assets_are_loaded(self):
         self.assertIn('href="/target-layout.css"', INDEX)
-        self.assertIn('id="sceneEnvironment"', INDEX)
-        self.assertIn('src="/orion-hero.svg"', INDEX)
-        self.assertIn("ORION_ENVIRONMENT_DATA_URI", APP)
-        self.assertIn("data:image/webp;base64,", ENVIRONMENT_DATA)
-        self.assertGreater(len(ENVIRONMENT_DATA), 10_000)
+        self.assertIn('id="observatorySky"', INDEX)
+        self.assertIn("installObservatorySky(", APP)
         self.assertIn("Orion owner-target layout", TARGET)
-        self.assertIn("<svg", HERO)
+
+    def test_background_is_drawn_not_a_picture(self):
+        self.assertNotIn("<img", INDEX)
+        for token in ("data:image", "new Image", ".src", "fetch(", "url("):
+            with self.subTest(token=token):
+                self.assertNotIn(token, SKY)
+        self.assertFalse(list((HUD_ROOT / "static").glob("*.webp")))
 
     def test_layout_matches_target_zones(self):
         for token in (
@@ -45,8 +47,7 @@ class FinalVisualConvergenceContractTests(unittest.TestCase):
 
     def test_core_is_scene_not_css_ring_field(self):
         self.assertIn("scene-environment", INDEX)
-        self.assertIn("hero-thoughts-left", INDEX)
-        self.assertIn("hero-thoughts-right", INDEX)
+        self.assertNotIn("hero-thoughts", INDEX + TARGET)
         self.assertIn("LISTENING. THINKING. WITH YOU.", INDEX)
         self.assertNotIn("core-field", INDEX)
 
@@ -133,7 +134,6 @@ class FinalVisualConvergenceContractTests(unittest.TestCase):
         self.assertIn('class="core-eye-content core-eye-content-right"', core)
         self.assertIn('class="core-eye-lid core-eye-lid-top"', core)
         self.assertIn('class="core-halo core-halo-outer"', core)
-        self.assertNotIn("core-eye", HERO)
         self.assertIn(".core-stage.blink-closing .core-eye-lid-top", TARGET)
         self.assertIn('.core-stage[data-core-state="OFFLINE"] .core-visual', TARGET)
 
@@ -191,13 +191,6 @@ class FinalVisualConvergenceContractTests(unittest.TestCase):
         )
         self.assertIn("height: 100%;", TARGET)
         self.assertIn("overflow-y: auto;", TARGET)
-        self.assertIn('viewBox="0 0 1600 900"', HERO)
-
-    def test_left_atmosphere_is_integrated_background_layer(self):
-        self.assertIn("height: 35%;", TARGET)
-        self.assertIn("mask-image: linear-gradient(180deg", TARGET)
-        self.assertIn("align-items: flex-end;", TARGET)
-        self.assertNotIn("padding: 22px 20px 250px;", TARGET)
 
     def test_center_axis_drives_hero_identity_and_workspace(self):
         self.assertIn("--center-shift:", TARGET)

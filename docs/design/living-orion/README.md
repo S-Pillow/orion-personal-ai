@@ -84,13 +84,39 @@ One ring around him always means something:
 
 ## Build order
 
-1. **The face and the sky** in today's window, connected to Orion's real state.
+1. **The face and the sky** in today's window, connected to Orion's real state. *Built; see "Step 1 in the code".*
 2. **The new layout:** ring, steps, hologram, approval view. Side columns go.
 3. **My day.**
 
 Later: a small floating Orion, mouth matched to real speech, and the ideas taken from Bragnan (see the backlog).
 
 Each step is its own pull request, and Steven tries it on his PC before the next one starts.
+
+## Step 1 in the code
+
+![Step 1 in Orion's window](screenshots/step-1-in-orion.webp)
+
+| File in `hud/static` | Job |
+|---|---|
+| `living-face-motion.js` | Where he looks, blinks and how his face moves. No drawing. |
+| `living-face-shader.js` | The head itself |
+| `living-face.js` | Connects him to Orion's real state, and handles the fallback |
+| `observatory-sky.js` | The sky and dome, drawn once per window size |
+
+| Orion's state | He is |
+|---|---|
+| READY, LINKING | At rest. Listening while you type or the microphone is on. |
+| THINKING, FINALIZING | Thinking. Talking only while answer text is arriving. |
+| ACTING | Working, looking at the activity list |
+| WAITING | Waiting for you, looking at the approval |
+| STOPPING, DEGRADED, ERROR | Troubled: brows drawn, dimmer eyes |
+| OFFLINE | Asleep |
+
+- **To use the glass orb on purpose,** add `?face=orb` to Orion's address. That is also how to compare the load on the graphics card.
+- If pictures arrive late for a few seconds, he is drawn with fewer pixels. His look does not change.
+- In this step his constellation stands beside him so it stays clear of his face and the words.
+- **Tests:** `hud/tests/test_living_face.py`, `test_living_face_motion.cjs`, and `capture_living_face.py` for a real browser. `capture_ui_visuals.py` still covers the orb.
+- The old space photo and its copies were removed. Their source was never recorded.
 
 ## How we got here
 

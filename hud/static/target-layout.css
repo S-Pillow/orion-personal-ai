@@ -184,16 +184,11 @@ body {
 
 .scene-environment {
   position: absolute;
-  inset: 0;
+  inset: -12px;
   z-index: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 38%;
-  opacity: .94;
-  filter: saturate(.88) brightness(.78) contrast(1.05);
+  width: calc(100% + 24px);
+  height: calc(100% + 24px);
   pointer-events: none;
-  user-select: none;
 }
 
 .center-stage::after {
@@ -250,34 +245,10 @@ body {
   isolation: isolate;
 }
 
-.hero-thoughts,
 .core-visual,
 .core-presence-label {
   position: absolute;
   z-index: 4;
-}
-
-.hero-thoughts {
-  display: grid;
-  gap: 7px;
-  color: rgba(218, 230, 233, .68);
-  font-size: 10px;
-  letter-spacing: .27em;
-  line-height: 1.25;
-  pointer-events: none;
-}
-
-.hero-thoughts-left {
-  left: calc(50% + var(--center-shift) + var(--core-shift) - 410px);
-  top: 76px;
-}
-
-.hero-thoughts-right {
-  left: calc(50% + var(--center-shift) + var(--core-shift) + 320px);
-  top: 154px;
-  color: rgba(211, 223, 226, .66);
-  font-size: 9px;
-  font-style: italic;
 }
 
 .core-stage {
@@ -302,6 +273,27 @@ body {
   width: 100%;
   height: 100%;
   overflow: visible;
+}
+
+/* The living face covers the glass orb. The orb returns on its own whenever 3D
+   drawing is unavailable, because only data-face="living" hides it. */
+.living-face {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: none;
+  width: 150%;
+  height: 124%;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.core-stage[data-face="living"] .living-face { display: block; }
+.core-stage[data-face="living"] .core-orb { visibility: hidden; }
+/* Asleep he dims but stays solid, so no star shows through his face. */
+.core-stage[data-face="living"][data-core-state="OFFLINE"] .core-visual {
+  opacity: 1;
+  filter: grayscale(.55) brightness(.62);
 }
 
 /* Glass, orbital frame and eyes are separate optical layers. */
@@ -630,34 +622,6 @@ body {
   font-size: 11px;
   text-align: right;
   overflow-wrap: anywhere;
-}
-
-.context-atmosphere {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 35%;
-  min-height: 250px;
-  display: flex;
-  align-items: flex-end;
-  padding: 0 18px 28px;
-  background:
-    linear-gradient(180deg, transparent, rgba(3,9,12,.28) 40%, rgba(3,9,12,.91) 100%),
-    url("/orion-hero.svg") 8% 76% / 920px auto no-repeat;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0,0,0,.35) 28%, #000 58%);
-  mask-image: linear-gradient(180deg, transparent 0%, rgba(0,0,0,.35) 28%, #000 58%);
-  pointer-events: none;
-}
-
-.context-atmosphere blockquote {
-  margin: 0;
-  max-width: 190px;
-  color: rgba(210,225,229,.78);
-  font-family: Georgia, serif;
-  font-size: 13px;
-  font-style: italic;
-  line-height: 1.5;
 }
 
 /* center foreground */
@@ -1632,8 +1596,6 @@ body.approval-active .action-evidence-panel .action-technical {
   .topbar { grid-template-columns:minmax(200px,1fr) auto minmax(260px,1fr); padding-inline:16px; gap:14px; }
   .brand-sub { display:none; }
   .workspace-switcher { gap:20px; }
-  .hero-thoughts-left { left:calc(50% + var(--center-shift) - 350px); }
-  .hero-thoughts-right { left:calc(50% + var(--center-shift) + 260px); }
   .core-visual { width:270px; height:270px; }
   .transcript { padding:16px 22px 14px; }
   .message-body { font-size:13px; }
@@ -1694,9 +1656,7 @@ body.approval-active .action-evidence-panel .action-technical {
     height:100%;
     min-height:0;
   }
-  .scene-environment { height:100%; object-fit:cover; }
 
-  .hero-thoughts { display:none; }
   .core-visual { width:245px; height:245px; top:45%; }
   .core-presence-label { bottom:10px; width:calc(100% - 24px); }
   #coreDetail { max-width:88%; }
@@ -1719,14 +1679,6 @@ body.approval-active .action-evidence-panel .action-technical {
 
   .context-sidebar { order:2; padding:20px 16px 28px; }
   .activity-sidebar { order:3; padding:18px 16px 28px; }
-
-  .context-atmosphere {
-    position:relative;
-    height:230px;
-    min-height:0;
-    margin:24px -16px -28px;
-    padding:0 16px 28px;
-  }
 
   body.approval-active .activity-sidebar { width:100%; }
 
@@ -1754,6 +1706,7 @@ body.approval-active .action-evidence-panel .action-technical {
   .workspace-shell { min-height:0; }
 
   .core-visual { width:218px; height:218px; }
+  .living-face { height:112%; }
   .core-name { font-size:17px; }
   .core-presence-status { gap:5px; font-size:8px; letter-spacing:.11em; }
   #coreState { font-size:8px; }
