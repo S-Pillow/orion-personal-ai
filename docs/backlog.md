@@ -14,6 +14,7 @@ The one list of what is left. Last updated 2026-12-26. Add new work here, and re
 ## Smaller fixes
 
 - `orion_vault_retrieve` in `orion-vault-actions`: give the clear errors that the recall injector now gives.
+- **Orion answered a question with `[SILENT]`** (2027-01-01). That is Hermes' code for "send nothing". The likely source is the scheduling tool's description, which in Hermes 1.1.1 tells the model about it in every chat; 1.0.4's did not. Take it out of ordinary chats, and have the HUD say plainly that Orion gave no answer if it ever appears again. Scheduled jobs still need it.
 - Rein in Orion's broad file search when no note matches.
 - Orion saves skills to its own library without being asked. Decide whether to turn on Hermes' approval step (`skills.write_approval`).
 - Hermes' bundled Obsidian skill looks in `Documents\Obsidian Vault` because `OBSIDIAN_VAULT_PATH` is not set. Point it at the real vault or turn the skill off.
