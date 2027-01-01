@@ -1,5 +1,7 @@
 # Astra Core design baseline
 
+> **2027-01-01:** Orion's main look is now [Living Orion](living-orion/README.md). The glass orb described here stays as the fallback when 3D drawing is not available, and these rules protect that fallback. Its eyes carry over to the new face.
+
 The owner accepted the Astra glass orb at commit
 `09105917565390f253e88207f34dcd028483fe12` as Orion's Core design baseline.
 This is a product identity asset. Future work should refine this design.

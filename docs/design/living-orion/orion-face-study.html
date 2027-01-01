@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orion face study</title>
+<meta name="claude:search" content="A live animated face for Orion, a personal AI companion. A sculpted dark head with glowing cyan eyes looks around, blinks, listens, thinks, works, talks and sleeps inside a ring that shows the day. Buttons switch the face finish, the background and what he is doing. Also known as an avatar, talking head or animated character prototype.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700&display=swap">
+<style>
+:root{--bg:#101316;--pan:#1d2226;--line:#39434a;--ink:#f3f6f7;--mute:#b3bec4;--cy:#8adff0;--am:#ffbe5c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:dark;background:var(--bg);color:var(--ink);font:17px/1.5 'Atkinson Hyperlegible Next',system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.try{display:flex;flex-wrap:wrap;gap:2px 20px;padding:6px 24px;background:var(--pan);align-items:center}
+.try fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.try legend{float:left;padding:0;margin-right:8px;color:var(--mute);line-height:44px}
+.try button{min-height:44px;padding:0 11px;border:0;border-radius:8px;background:none;font-size:16px}
+.try button:hover{background:#2a3137}
+.try button[aria-pressed=true]{background:var(--cy);color:#062028;font-weight:700}
+</style>
+<div class="try" aria-label="Try him out">
+<fieldset id="states"><legend>He is</legend></fieldset>
+<fieldset id="faces"><legend>Face</legend></fieldset>
+<fieldset id="skies"><legend>Background</legend></fieldset>
+</div>
+<style>
+.app{position:relative;min-height:calc(100vh - 58px);display:flex;flex-direction:column;overflow:hidden;isolation:isolate}
+.back{position:absolute;inset:-24px;z-index:-1}
+.back canvas,.back svg{position:absolute;inset:0;width:100%;height:100%}
+.back svg{transition:opacity .6s}
+.shade{position:absolute;inset:0;background:linear-gradient(90deg,transparent 30%,#101316d9 52%,#101316e6)}
+.app header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 28px;padding:12px 40px}
+.app header b{font-size:24px}
+.app header span{color:var(--mute);line-height:40px}
+.app header .on{color:var(--ink);font-weight:700;border-bottom:2px solid var(--cy)}
+.cols{flex:1;display:flex;flex-wrap:wrap;align-items:stretch}
+.who{flex:1 1 380px;display:flex;align-items:center;justify-content:center}
+.stage{position:relative;width:min(700px,100%,max(380px,(100vh - 200px)*.865));aspect-ratio:640/740;cursor:pointer}
+.stage>*{position:absolute;inset:0;width:100%;height:100%}
+.stage text{font-family:inherit;fill:var(--ink)}
+.talk{flex:1.2 1 400px;display:flex;flex-direction:column;gap:30px;padding:36px 56px 32px 16px}
+.talk p{margin:0;max-width:640px}
+.ask{color:var(--mute);font-size:18px}
+.ans{font-size:23px;margin-top:8px!important}
+.ans i{font-style:normal;transition:opacity .2s}
+.steps{list-style:none;margin:12px 0 0;padding:0;font-size:20px;display:grid;gap:10px;color:var(--mute)}
+.steps .now{color:var(--ink);font-weight:700}
+.okay{max-width:640px;border:2px solid var(--am);border-radius:14px;background:var(--pan);padding:24px 28px}
+.okay h2{margin:0 0 6px;font-size:26px;line-height:1.25}
+.okay div{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+.okay button{min-height:48px;padding:0 24px;border-radius:8px;border:2px solid var(--ink);background:none;font-weight:700}
+.okay button:first-child{background:var(--am);border-color:var(--am);color:#1a1305}
+.say{margin-top:auto;max-width:720px;display:flex;gap:8px;padding:8px 8px 8px 20px;border-radius:14px;background:var(--pan)}
+.say input{flex:1;height:48px;border:0;background:none;font-size:18px}
+.say input::placeholder{color:var(--mute);opacity:1}
+.say button{height:48px;padding:0 24px;border:0;border-radius:8px;background:var(--cy);color:#062028;font-weight:700}
+.note{color:var(--mute);font-size:15px}
+@media(max-width:860px){#dome{display:none}.talk{padding:0 20px 24px}.app header{padding:10px 20px}.shade{background:linear-gradient(transparent 40%,#101316e6 65%)}.stage{width:min(460px,100%)}}
+</style>
+<div class="app" id="app">
+<div class="back" id="back" aria-hidden="true">
+<canvas id="sky"></canvas>
+<svg id="dome" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice"></svg>
+<div class="shade"></div>
+</div>
+<header><b>Orion</b><span>My day</span><span class="on">Conversation</span><span>Reminders</span><span>Memory</span><span>System</span></header>
+<div class="cols">
+<section class="who" aria-label="Orion">
+<div class="stage" id="stage">
+<svg id="ring" viewBox="0 0 640 740" role="img" aria-label="A ring around Orion that shows the day, or the steps he is taking"></svg>
+<canvas id="face" role="img" aria-label="Orion's face"></canvas>
+<svg id="over" viewBox="0 0 640 740" aria-hidden="true" style="pointer-events:none"></svg>
+</div>
+</section>
+<section class="talk">
+<div id="chat" style="display:grid;gap:26px"></div>
+<form class="say" id="say"><input id="msg" aria-label="Message Orion" placeholder="Type here and he looks at what you write" autocomplete="off"><button>Send</button></form>
+<p class="note">A moving mock-up with made-up chats. He follows your pointer, not a camera. Click his face to get his attention.</p>
+</section>
+</div>
+</div>
+
+<script id="fs" type="x-shader">
+precision highp float;
+uniform vec2 uRes;uniform mat3 uRot;uniform vec2 uGaze,uOpen,uBrow;uniform float uLow,uFrown,uMouth,uSmile,uGlow,uFinish,uTime,uBreath,uPupil;
+const float K=168.;const float EY=.07;
+float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+float smax(float a,float b,float k){return -smin(-a,-b,k);}
+float ell(vec3 p,vec3 r){float a=length(p/r),b=length(p/(r*r));return a*(a-1.)/b;}
+float cap(vec3 p,vec3 a,vec3 b,float ra,float rb){vec3 q=p-a,d=b-a;float h=clamp(dot(q,d)/dot(d,d),0.,1.);return length(q-d*h)-mix(ra,rb,h);}
+float face(vec3 p){
+ vec3 q=vec3(sqrt(p.x*p.x+.0004),p.yz);float br=mix(uBrow.x,uBrow.y,smoothstep(-.12,.12,p.x));
+ float d=ell(p-vec3(0,.20,-.08),vec3(.55,.70,.72));
+ vec3 j=p-vec3(0,-.27-uMouth*.03,.03);j.x/=mix(1.,.84,smoothstep(.0,-.75,p.y));
+ d=smin(d,ell(j,vec3(.49,.63,.60))*.9,.30);
+ d=smin(d,ell(p-vec3(0,-.77-uMouth*.06,.37),vec3(.17,.11,.14)),.24);
+ d=smin(d,ell(q-vec3(.29,-.15+uSmile*.035,.43),vec3(.15,.10,.15)),.24);
+ d=smax(d,-ell(q-vec3(.262,EY-.01,.765),vec3(.215,.115,.17)),.15);
+ d=smin(d,cap(q,vec3(.05,.190+br*.045-uFrown*.05,.630),vec3(.41,.225+br*.08,.475),.048,.028),.15);
+ d=smin(d,cap(p,vec3(0,.20,.610),vec3(0,-.19,.745),.030,.050),.14);
+ float my=-.465+q.x*q.x*(uSmile*.9-.2);
+ d=smin(d,ell(q-vec3(.0,my+.030,.600),vec3(.145,.034,.06)),.08);
+ d=smin(d,ell(q-vec3(.0,my-.042-uMouth*.05,.592),vec3(.11,.040,.06)),.08);
+ d=smax(d,-ell(q-vec3(.0,my-uMouth*.022,.69),vec3(.145,.006+uMouth*.045,.07)),.03);
+ return d;}
+float gap(vec3 p){ // the opening in the helm: wide at the eyes, cheek guards below
+ float x=sqrt(p.x*p.x+.0009);float w=mix(.235,.535,smoothstep(-.80,.02,p.y));
+ float top=.37+.34*x-1.05*x*x;
+ return max(smax((x-w)*.9,(p.y-top)*.9,.07),-p.z);}
+float helm(vec3 p){
+ float d=ell(p-vec3(0,.24,-.12),vec3(.70,.82,.85));
+ vec3 j=p-vec3(0,-.34,-.02);j.x/=mix(1.,.80,smoothstep(.0,-.8,p.y));
+ d=smin(d,ell(j,vec3(.64,.70,.70))*.9,.26);
+ d=smin(d,cap(p,vec3(0,.50,.66),vec3(0,1.025,-.05),.014,.022),.06);
+ d=smax(d,-gap(p),.022);
+ d=smin(d,cap(p,vec3(0,-.60,-.22),vec3(0,-1.9,-.30),.34,.44),.16);
+ return d;}
+float head(vec3 p){return min(face(p),helm(p));}
+float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+vec2 lids(float t,float o,float low){float i=1.-t;
+ float u=148.*i*i*i+423.*t*i*i+426.*t*t*i+154.*t*t*t;float l=148.*i*i*i+495.*t*i*i+498.*t*t*i+154.*t*t*t;
+ float m=mix(u,l,.62);return vec2(mix(m,u-2.5*max(o-1.,0.)*4.,min(o,1.)),mix(m,l,min(o,1.)*(1.-low*.55)));}
+vec4 eyes(vec3 p){ // rgb light, a = inside the opening
+ float sd=p.x<0.?-1.:1.;vec2 e=vec2(160.+p.x*K,153.-(p.y-EY)*K);
+ float ox=sd<0.?e.x-84.:236.-e.x;float t=ox/60.;if(p.z<.2||t<-.25||t>1.25)return vec4(0);
+ float o=sd<0.?uOpen.x:uOpen.y;vec2 c=lids(clamp(t,0.,1.),o,uLow);
+ float dist=max(max(c.x-e.y,e.y-c.y),max(-ox,ox-60.));
+ float in_=smoothstep(.5,-.5,dist)*smoothstep(.02,.12,o);
+ vec2 g=vec2(160.+sd*44.+uGaze.x*13.,153.-uGaze.y*6.);vec2 v=e-g;
+ float r=length(v/vec2(21.,14.));
+ vec3 col=vec3(.03,.19,.28);
+ col=mix(col,vec3(.31,.80,.91),smoothstep(1.,.45,r));col=mix(col,vec3(.79,.97,1.),smoothstep(.45,.10,r));
+ float f=length(v/vec2(3.1*uPupil,6.6));col+=vec3(.55,.62,.6)*smoothstep(1.,.3,f);
+ float edge=smoothstep(1.3,.0,abs(dist))*smoothstep(.0,.2,o+.15);
+ col=col*in_*(.75+.45*uGlow)+vec3(.30,.66,.76)*edge*.55;
+ col+=vec3(.1,.5,.62)*exp(-max(dist,0.)*.22)*(1.-in_)*.34*min(o,1.)*uGlow;
+ return vec4(col,in_);}
+void main(){
+ vec2 uv=(gl_FragCoord.xy-.5*uRes)/uRes.x*3.12;uv.y-=.02;
+ vec3 ro=vec3(uv*.93,4.),rd=normalize(vec3(uv*.035,-1.));
+ vec3 o=uRot*ro,d=uRot*rd;float t=2.4,h=1.,mn=1.,tm=2.4;
+ for(int i=0;i<80;i++){h=head(o+d*t);if(h<mn){mn=h;tm=t;}if(h<.0012||t>6.)break;t+=h*.9;}
+ float px=4.6/uRes.x;
+ if(mn>px){gl_FragColor=vec4(0);return;}t=tm;
+ vec3 p=o+d*t;vec2 k=vec2(1,-1)*.0035;
+ vec3 n=normalize(k.xyy*head(p+k.xyy)+k.yyx*head(p+k.yyx)+k.yxy*head(p+k.yxy)+k.xxx*head(p+k.xxx));
+ vec3 w=n*uRot; // back to the viewer's space
+ float ndv=clamp(w.z,0.,1.);
+ float ao=clamp(head(p+n*.12)/.12,0.,1.);ao*=.5+.5*clamp(head(p+n*.28)/.28,0.,1.);
+ float isH=step(helm(p),face(p));
+ float cav=mix(.25,1.,smoothstep(.35,.95,ao));
+ float rim=pow(1.-ndv,mix(3.6,3.,isH))*cav;float side=.22+.9*smoothstep(-.5,1.,dot(w.xy,normalize(vec2(-.75,.66))));
+ float back=smoothstep(.2,1.,dot(w.xy,normalize(vec2(.8,-.5))))*.5;
+ float key=pow(clamp(dot(w,normalize(vec3(-.58,.66,.48))),0.,1.),1.7);
+ float fill=clamp(dot(w,normalize(vec3(.75,.05,.5))),0.,1.);
+ vec3 hv=normalize(vec3(-.45,.55,1.2));float sp=pow(clamp(dot(w,hv),0.,1.),38.);
+ vec3 q=vec3(abs(p.x),p.yz);float el=length((q-vec3(.262,EY-.01,.66))*vec3(1.,1.35,1.));
+ float spill=exp(-el*el*16.)*.5*(uOpen.x+uOpen.y)*uGlow;
+ float mouthL=exp(-pow(length((q-vec3(0,-.475,.64))*vec3(1.,3.6,1.)),2.)*60.)*uMouth;
+ float lum=(key*(.40+.25*(1.-isH))+fill*.14+.03+.10*ndv*(1.-isH))*ao+rim*(side+back)*.95+spill*.38*ao+mouthL*.5;
+ float fade=smoothstep(-1.42,-.86,p.y);vec3 col;
+ vec3 ice=vec3(.54,.87,.94);
+ if(uFinish<.5){
+  vec3 base=mix(vec3(.135,.255,.295),vec3(.034,.060,.076),isH);
+  col=vec3(.006,.013,.018)+base*(key*1.25+fill*.34+.10+.16*ndv*(1.-isH))*ao;
+  col+=ice*rim*(side+back)*.62+vec3(.45,.68,.75)*sp*mix(.07,.16,isH)*ao;
+  col+=vec3(.05,.42,.55)*spill*.50*ao*(1.-isH*.6)+vec3(.2,.75,.88)*mouthL*.16;
+  float gp=gap(p);col+=isH*ice*(smoothstep(.016,.004,abs(gp-.016))*.55+exp(-max(gp,0.)*26.)*.05)*step(0.,p.z)*(.55+.45*uGlow)*smoothstep(-.86,-.62,p.y);
+  col+=isH*ice*smoothstep(.011,.004,abs(p.x))*step(.40,p.y)*step(-.2,p.z)*.30;
+  if(isH>.5){vec2 m=vec2(atan(p.x,p.z+.3)*.9,p.y)*17.;for(int i=0;i<2;i++){vec2 g=floor(m);float s=hash(g+float(i)*9.);vec2 c=fract(m)-.5-(vec2(hash(g+3.),hash(g+7.))-.5)*.7;
+   float z=mix(.05,.13,pow(s,8.));col+=mix(vec3(.55,.85,1.),vec3(1.,.95,.9),hash(g+5.))*step(.62,s)*smoothstep(z,z*.2,length(c))*(.25+.9*pow(s,10.))*(.8+.2*sin(uTime*(.4+s)+s*50.));m=m*1.7+4.3;}}
+ }else{
+  col=vec3(.008,.016,.022);vec2 sph=vec2(atan(p.x,p.z+.35)*.88,p.y);
+  for(int i=0;i<4;i++){float fi=float(i);float an=.5+fi*1.9;vec2 a=mat2(cos(an),-sin(an),sin(an),cos(an))*sph*(24.+fi*9.)+fi*17.3;vec2 g=floor(a);
+   vec2 c=fract(a)-.5-(vec2(hash(g+3.1),hash(g+7.7))-.5)*.5;float s=hash(g+fi*5.);
+   float l=clamp(lum*1.9,0.,1.3);float on=smoothstep(s*.9,s*.9+.12,l);
+   float sz=mix(.09,.22,hash(g+1.9)*clamp(l+.2,0.,1.));
+   col+=mix(vec3(.35,.72,.85),vec3(.93,.99,1.),hash(g+2.2))*on*smoothstep(sz,sz*.2,length(c))*(.85+.15*sin(uTime*(.5+s)+s*40.))*(.45+.8*l);}
+  float gp=gap(p);col+=isH*ice*smoothstep(.016,.004,abs(gp-.016))*.35*step(0.,p.z)*smoothstep(-.86,-.62,p.y);
+  col+=ice*rim*(side+back)*.25;
+ }
+ vec4 e=eyes(p);col=mix(col,vec3(0),e.a)+e.rgb;
+ float a=smoothstep(px,px*.15,mn)*fade;
+ col=1.-exp(-col*1.55);
+ gl_FragColor=vec4(col*a,a);}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion:reduce)');
+const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),pick=a=>a[Math.random()*a.length|0];
+
+/* ---------- the sky: real positions for Orion, random for the rest ---------- */
+function drawSky(){
+ const c=$('sky'),w=c.clientWidth,h=c.clientHeight;if(!w)return;c.width=w;c.height=h;const x=c.getContext('2d');
+ const wide=w>860,cx=wide?w*.262:w*.5,cy=wide?h*.52:h*.24,S=(wide?h:h*.45)/21;
+ const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#05080f');g.addColorStop(.6,'#0a1822');g.addColorStop(1,'#14303a');x.fillStyle=g;x.fillRect(0,0,w,h);
+ let seed=7;const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ // a band of soft dust, drawn small then stretched
+ const d=document.createElement('canvas');d.width=960;d.height=600;const y=d.getContext('2d');y.scale(4,4);y.globalCompositeOperation='lighter';
+ for(let i=0;i<300;i++){const t=r(),u=(r()+r()+r()-1.5)*.34,px=t*300-30,py=150-t*170+u*150+10,R=6+r()*20,a=.012+.03*r();
+  const q=y.createRadialGradient(px,py,0,px,py,R),k=r();q.addColorStop(0,k<.62?`rgba(70,150,175,${a})`:k<.9?`rgba(120,140,190,${a})`:`rgba(200,130,120,${a*.8})`);q.addColorStop(1,'rgba(0,0,0,0)');y.fillStyle=q;y.fillRect(px-R,py-R,R*2,R*2)}
+ x.globalCompositeOperation='lighter';x.imageSmoothingQuality='high';x.drawImage(d,0,0,w,h);
+ const star=(px,py,m,col)=>{x.fillStyle=col;x.globalAlpha=Math.min(1,m);x.beginPath();x.arc(px,py,.35+m*1.05,0,7);x.fill();
+  if(m>1.1){const q=x.createRadialGradient(px,py,0,px,py,m*9);q.addColorStop(0,col);q.addColorStop(1,'rgba(0,0,0,0)');x.globalAlpha=.3;x.fillStyle=q;x.beginPath();x.arc(px,py,m*9,0,7);x.fill()}x.globalAlpha=1};
+ for(let i=0,n=w*h/1500;i<n;i++){const t=r(),b=r()<.5;star(r()*w,b?h-t*h:r()*h,.12+Math.pow(r(),6)*.95,pick(['#cfe9f5','#ffffff','#bcd6ff','#ffe3c8']))}
+ // right ascension (hours), declination (degrees), size, colour
+ [[5.919,7.41,2.2,'#ffc9a0'],[5.242,-8.20,2.3,'#cfe2ff'],[5.419,6.35,1.7,'#d6e6ff'],[5.533,-.30,1.6,'#dbe9ff'],[5.604,-1.20,1.7,'#dbe9ff'],[5.679,-1.94,1.6,'#dbe9ff'],[5.796,-9.67,1.6,'#d6e6ff'],[5.585,9.93,1.1,'#dbe9ff'],[5.590,-5.91,1.1,'#ffd9e2']]
+ .forEach(([ra,de,m,c])=>star(cx-(ra-5.6)*15*S,cy-de*S,m,c));
+ x.globalCompositeOperation='source-over';
+ for(const[base,amp,col]of[[.90,.07,'#0c1a21'],[.955,.05,'#070e13']]){x.fillStyle=col;x.beginPath();x.moveTo(0,h);let v=0;for(let i=0;i<=w;i+=7){v+=(r()-.5)*.35;v*=.985;x.lineTo(i,h*(base-amp*(.5+.5*Math.sin(i/w*9+base*40))-v*.012))}x.lineTo(w,h);x.fill()}
+}
+/* the observatory: a dark dome with its shutter open */
+const ribs=[];for(let i=0;i<9;i++){const a=800+i*92;ribs.push(`<path d="M${a} 920Q${a-30+i*16} 380 ${560+i*26} -260"/>`)}
+for(let i=0;i<4;i++)ribs.push(`<path d="M${-10-i*70} 920Q${20-i*60} 420 ${240-i*40} -260"/>`);
+$('dome').innerHTML=`<defs><linearGradient id="w1" x1="0" x2="1"><stop offset="0" stop-color="#1c2328"/><stop offset=".35" stop-color="#14181b"/><stop offset="1" stop-color="#101316"/></linearGradient><linearGradient id="w2" x1="1" x2="0"><stop offset="0" stop-color="#1a2025"/><stop offset="1" stop-color="#101316"/></linearGradient></defs>
+<path d="M742 920Q690 400 560 -60H1500V920Z" fill="url(#w1)"/><path d="M36 920Q40 420 176 -60H-60V920Z" fill="url(#w2)"/>
+<g fill="none" stroke="#2b343a" stroke-width="2">${ribs.join('')}<path d="M716 620Q1080 560 1500 640M690 420Q1040 330 1500 400M640 180Q980 80 1500 130"/></g>
+<path d="M742 920Q690 400 560 -60" fill="none" stroke="#4f8594" stroke-width="3"/><path d="M36 920Q40 420 176 -60" fill="none" stroke="#3a616d" stroke-width="3"/>`;
+
+/* ---------- the ring ---------- */
+const C=[320,352],R=262,pt=(a,r=R)=>{const t=a*Math.PI/180;return[C[0]+r*Math.sin(t),C[1]-r*Math.cos(t)].map(v=>v.toFixed(1))};
+const arc=(a,b,c,w)=>`<path d="M${pt(a)}A${R} ${R} 0 ${b-a>180?1:0} 1 ${pt(b)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+const word=(a,r,t,s,an)=>{const p=pt(a,r);return`<text x="${p[0]}" y="${p[1]}" text-anchor="${an}" font-size="18" font-weight="700">${t}</text><text x="${p[0]}" y="${+p[1]+21}" text-anchor="${an}" font-size="16" style="fill:var(--mute)">${s}</text>`};
+const dot=(a,r,c)=>{const p=pt(a);return`<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${c}"/>`};
+function ring(s){
+ let h=`<circle cx="320" cy="352" r="${R}" fill="none" stroke="#56646d" stroke-width="1.6"/>`,o='';
+ if(s=='work'){h+=arc(1,24,'#8adff0',5)+arc(28,50,'#8adff0',5)+arc(54,98,'#f3f6f7',5);
+  const p=pt(78);o=`<g transform="translate(${p[0]-84} ${p[1]-50})"><rect width="140" height="104" rx="6" fill="#0e2a33" stroke="#8adff0" stroke-width="2"/><rect id="scan" x="2" y="16" width="136" height="17" fill="#8adff0" opacity=".3"/><path d="M16 24H72" stroke="#f3f6f7" stroke-width="5" stroke-linecap="round"/><path d="M16 45H122M16 62H108M16 79H90" stroke="#f3f6f7" stroke-width="2.6" stroke-linecap="round" opacity=".8"/></g>`}
+ else if(s=='wait')h+=arc(58,122,'#ffbe5c',7);
+ else{for(let i=0;i<24;i++){const b=i%6?4:8;h+=`<path d="M${pt(i*15,R-b)}L${pt(i*15,R+b)}" stroke="#8b9aa3" stroke-width="${i%6?1.4:2.4}"/>`}
+  h+=arc(292.5,360,'#8adff0',3)+dot(292.5,6,'#f3f6f7')+dot(330,8,'#8adff0')+word(330,R+22,'Bins out','10 pm','end')}
+ h+=`<text x="320" y="722" text-anchor="middle" font-size="21" font-weight="700" ${s=='wait'?'style="fill:var(--am)"':''}>${S[s].label}</text>`;
+ $('ring').innerHTML=h;$('over').innerHTML=o}
+
+/* ---------- what he is doing. gaze is where he looks: x right, y up, 1 = far ---------- */
+const you=[0,0],chat=[.85,.25],low=[.75,-.7];
+const S={
+ rest:{name:'At rest',label:'Ready',look:[[you,4.5],[[-.8,.45],1],[chat,1.4],[[-.45,-.35],1],[[.35,.6],.9]],hold:[1.2,3.1],blink:[2.4,5.5],open:1,brow:0,low:.08,smile:.25,tilt:0,glow:.9},
+ hear:{name:'Listening',label:'Listening',look:[[you,7],[[.12,-.1],1.4],[[-.14,.05],1.4]],hold:[1.4,3],blink:[3,6],open:1.1,brow:.55,low:.05,smile:.35,tilt:.13,glow:1.1,nod:1,lean:.05},
+ think:{name:'Thinking',label:'Thinking',look:[[[-.75,.8],3],[[.55,.85],2],[[-.25,.95],1],[you,.8]],hold:[1.2,2.8],blink:[2.2,4.5],open:.86,brow:-.1,frown:.6,low:.18,smile:0,tilt:-.07,glow:1,pulse:1},
+ work:{name:'Working',label:'Reading a note',read:1,look:[[[.9,.1],1]],hold:[.25,.4],blink:[4,8],open:.82,brow:0,frown:.45,low:.2,smile:0,tilt:.04,glow:1.1},
+ talk:{name:'Talking',label:'Talking',look:[[you,6],[[-.45,.3],1.3],[chat,1.5],[[.3,-.3],1]],hold:[1.1,2.6],blink:[1.5,3.4],open:1,brow:.2,low:.14,smile:.5,tilt:0,glow:1,speak:1},
+ wait:{name:'Waiting for you',label:'Waiting for you',look:[[[.9,.05],3],[you,3]],turn:1,hold:[1.6,2.6],blink:[2.4,5],open:1.06,brow:.7,low:.04,smile:.1,tilt:.06,glow:1},
+ sleep:{name:'Asleep',label:'Resting',look:[[[0,-.35],1]],hold:[5,9],blink:[90,99],open:0,brow:-.1,low:0,smile:.2,tilt:.08,glow:.4}
+};
+const Q=(q,a)=>`<div><p class="ask">${q}</p>${a}</div>`,said='Water the raised beds every two days in summer, early in the morning. The herbs only need it twice a week.';
+const first=Q('What do my notes say about watering the garden?',`<p class="ans">${said}</p>`);
+const views={
+ talk:()=>Q('What do my notes say about watering the garden?',`<p class="ans" id="say2">${said.split(' ').map(w=>`<i style="opacity:0">${w}</i>`).join(' ')}</p>`),
+ work:()=>first+Q('Make a watering schedule from my notes.','<ul class="steps"><li>Checked what I remember</li><li>Searched your notes</li><li class="now">Reading Garden plan</li></ul>'),
+ think:()=>first+Q('What should I plant next to the tomatoes?',''),
+ wait:()=>Q('Save that schedule to my notes.','')+'<section class="okay"><h2>Add this to your note Garden plan?</h2><p>Adds three lines. Nothing is removed.</p><div><button type="button">Allow once</button><button type="button">Don’t allow</button></div></section>'};
+
+/* ---------- movement ---------- */
+let state='rest',cfg=S.rest,T=0;
+const eye={x:0,y:0,fx:0,fy:0,tx:0,ty:0,t:1,dur:.05},g={x:0,y:0},headP={x:0,y:0,vx:0,vy:0,r:0,vr:0,tx:0,ty:0,at:0};
+const now={open:1,brow:0,browR:0,frown:0,low:.1,smile:.2,glow:.9,mouth:0,lean:0};
+let nextLook=1,nextBlink=2,blink=-1,blinkLen=.24,again=false,focus=null,focusEnd=0,last=-1,line=0,col=0,wordAt=0,wordN=0,pause=0,beat=0,quirk=0,greet=0;
+function look(x,y){ // eyes jump first, the head follows a moment later
+ const d=Math.hypot(x-g.x,y-g.y);if(d<.01)return;g.x=x;g.y=y;
+ eye.fx=eye.x;eye.fy=eye.y;eye.t=0;eye.dur=.045+d*.055;headP.tx=x;headP.ty=y;headP.at=T+(d>.25?.07:.3);
+ if(d>.55&&blink<0&&Math.random()<.65)startBlink(.2)}
+function startBlink(len){blink=0;blinkLen=len||rnd(.2,.28);again=Math.random()<.14}
+function choose(){const o=cfg.look;if(cfg.turn){last=(last+1)%o.length;return o[last][0]}
+ let sum=0;o.forEach((l,i)=>sum+=i==last?l[1]*.35:l[1]);let k=Math.random()*sum;for(let i=0;i<o.length;i++){k-=i==last?o[i][1]*.35:o[i][1];if(k<=0){last=i;return o[i][0]}}return o[0][0]}
+const ease=(v,t,r,dt)=>v+(t-v)*(1-Math.exp(-dt*r));
+function step(dt){
+ T+=dt;
+ if(state!='sleep'&&focus&&T<focusEnd){look(focus[0],focus[1]);nextLook=T+.5}
+ else if(T>nextLook){
+  if(cfg.read&&Math.random()>.06){col++;if(col>4){col=0;line=(line+1)%4}look(.70+col*.075,.26-line*.11);nextLook=T+rnd(.18,.34)}
+  else{const p=cfg.read?you:choose();look(p[0]+rnd(-.05,.05),p[1]+rnd(-.05,.05));nextLook=T+rnd(...cfg.hold)*(p==you?1.25:1)}
+  quirk=Math.random()<.3?rnd(.2,.7)*(Math.random()<.5?-1:1):0}
+ // the eyes make up whatever the head has not turned yet
+ if(T>headP.at){const sh=.62;headP.gx=headP.tx*sh;headP.gy=headP.ty*sh}
+ const kx=46,c=2*Math.sqrt(kx)*.92;
+ headP.vx+=((headP.gx||0)-headP.x)*kx*dt-headP.vx*c*dt;headP.x+=headP.vx*dt;
+ headP.vy+=((headP.gy||0)-headP.y)*kx*dt-headP.vy*c*dt;headP.y+=headP.vy*dt;
+ const tilt=cfg.tilt-headP.x*.05+Math.sin(T*.23)*.014;headP.vr+=(tilt-headP.r)*18*dt-headP.vr*8*dt;headP.r+=headP.vr*dt;
+ eye.t=Math.min(1,eye.t+dt/eye.dur);const e=eye.t*eye.t*(3-2*eye.t),wx=g.x-headP.x,wy=g.y-headP.y;
+ const jit=Math.sin(T*2.1)*Math.sin(T*3.7)*.018;
+ eye.x=eye.fx+(wx-eye.fx)*e+(eye.t==1?jit:0);eye.y=eye.fy+(wy-eye.fy)*e;
+ // blinking: quick to close, slower to open
+ if(blink<0&&T>nextBlink&&state!='sleep')startBlink();
+ let lid=1;if(blink>=0){blink+=dt/blinkLen;const b=blink;lid=b<.34?1-b/.34:b<.46?0:(b-.46)/.54;if(b>=1){blink=-1;lid=1;if(again){again=false;nextBlink=T+.1}else nextBlink=T+rnd(...cfg.blink)}}
+ // talking
+ let m=0;if(cfg.speak){if(T>pause){m=Math.pow(Math.abs(Math.sin(T*9.2)*Math.sin(T*5.3+1)),.7)*.95;
+   if(T>wordAt){const w=document.querySelectorAll('#say2 i');if(w.length){if(wordN<w.length){const a=w[wordN++];a.style.opacity=1;wordAt=T+.13+a.textContent.length*.035;if(/[.,]$/.test(a.textContent)){pause=T+.1+(/\.$/.test(a.textContent)?.65:.28);wordAt=pause}if(Math.random()<.2)beat=1}else{setState('rest',1);m=0}}}}}
+ beat=ease(beat,0,5,dt);greet=ease(greet,0,1.1,dt);
+ const up=g.y>.3?g.y*.35:0,dn=g.y<-.2?-g.y*.16:0;
+ now.open=ease(now.open,cfg.open-dn+greet*.12,state=='sleep'?1.6:9,dt);
+ now.brow=ease(now.brow,cfg.brow+up+beat*.7+greet*.8+Math.max(0,quirk),7,dt);now.browR=ease(now.browR,cfg.brow+up+beat*.7+greet*.8+Math.max(0,-quirk),7,dt);
+ now.frown=ease(now.frown,cfg.frown||0,5,dt);now.low=ease(now.low,cfg.low+greet*.35,6,dt);now.smile=ease(now.smile,cfg.smile+greet*.9,5,dt);
+ now.glow=ease(now.glow,cfg.glow+(cfg.pulse?Math.sin(T*2.6)*.22:0),6,dt);now.mouth=ease(now.mouth,m,24,dt);now.lean=ease(now.lean,cfg.lean||0,4,dt);
+ return lid}
+
+/* ---------- drawing ---------- */
+const cv=$('face'),gl=cv.getContext('webgl',{premultipliedAlpha:true,antialias:false,powerPreference:'low-power'});let U={},finish=0;
+if(gl){const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o};
+ const P=gl.createProgram();gl.attachShader(P,sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}'));gl.attachShader(P,sh(gl.FRAGMENT_SHADER,$('fs').textContent));gl.linkProgram(P);gl.useProgram(P);
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.bindAttribLocation(P,0,'a');gl.vertexAttribPointer(gl.getAttribLocation(P,'a'),2,gl.FLOAT,false,0,0);
+ 'uRes uRot uGaze uOpen uBrow uLow uFrown uMouth uSmile uGlow uFinish uTime uBreath uPupil'.split(' ').forEach(n=>U[n]=gl.getUniformLocation(P,n))}
+else cv.replaceWith(Object.assign(document.createElement('p'),{textContent:'This browser can’t draw the 3D face.'}));
+function draw(lid){if(!gl)return;
+ const q=Math.min(devicePixelRatio||1,1.5),w=Math.round(cv.clientWidth*q),h=Math.round(cv.clientHeight*q);if(!w)return;if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);
+ const br=Math.sin(T*(state=='sleep'?.9:1.35))*.012,nod=cfg.nod?Math.max(0,Math.sin(T*1.1))*Math.sin(T*5)*.035:0;
+ const a=headP.x*.62,b=-headP.y*.42+br+nod+beat*.07+(state=='sleep'?.1:0)-now.lean*.6,r=headP.r,[ca,sa,cb,sb,cr,sr]=[Math.cos(a),Math.sin(a),Math.cos(b),Math.sin(b),Math.cos(r),Math.sin(r)];
+ // viewer space to head space: undo roll, then pitch, then yaw
+ const m=(A,B)=>{const o=[];for(let i=0;i<3;i++)for(let j=0;j<3;j++)o.push(A[i*3]*B[j]+A[i*3+1]*B[3+j]+A[i*3+2]*B[6+j]);return o};
+ const M=m([ca,0,-sa,0,1,0,sa,0,ca],m([1,0,0,0,cb,sb,0,-sb,cb],[cr,-sr,0,sr,cr,0,0,0,1]));
+ gl.uniformMatrix3fv(U.uRot,false,[M[0],M[3],M[6],M[1],M[4],M[7],M[2],M[5],M[8]]);
+ const o=now.open*lid;gl.uniform2f(U.uRes,w,h);gl.uniform2f(U.uGaze,clamp(eye.x*1.5,-1.15,1.15),clamp(eye.y*1.3,-1,1));gl.uniform2f(U.uOpen,o,o);gl.uniform2f(U.uBrow,now.brow,now.browR);
+ for(const[n,v]of[['uLow',now.low],['uFrown',now.frown],['uMouth',now.mouth],['uSmile',now.smile],['uGlow',now.glow],['uFinish',finish],['uTime',T],['uBreath',br],['uPupil',1+(cfg.nod?.35:0)+greet*.5]])gl.uniform1f(U[n],v);
+ gl.drawArrays(gl.TRIANGLES,0,3);
+ const s=$('scan');if(s)s.setAttribute('y',14+line*16);
+ $('sky').style.transform=`translate(${-headP.x*9}px,${headP.y*6}px)`}
+function setState(s,keep){state=s;cfg=S[s];last=-1;nextLook=T;wordN=0;wordAt=T+.5;pause=T+.5;line=col=0;ring(s);if(!keep)$('chat').innerHTML=(views[s]||(()=>first))();
+ document.querySelectorAll('#states button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==s));if(still.matches)settle()}
+function settle(){const p=cfg.look[0][0];g.x=p[0];g.y=p[1];headP.x=p[0]*.62;headP.y=p[1]*.62;headP.r=cfg.tilt;eye.x=p[0]*.38;eye.y=p[1]*.38;for(const k of['open','brow','low','smile','glow'])now[k]=cfg[k];now.browR=cfg.brow;now.frown=cfg.frown||0;now.mouth=0;document.querySelectorAll('#say2 i').forEach(i=>i.style.opacity=1);draw(1)}
+
+/* ---------- controls ---------- */
+const group=(id,list,cur,fn)=>{list.forEach(([v,n])=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.dataset.v=v;b.setAttribute('aria-pressed',v==cur);b.onclick=()=>{$(id).querySelectorAll('button').forEach(o=>o.setAttribute('aria-pressed',o==b));fn(v)};$(id).append(b)})};
+group('states',Object.entries(S).map(([k,v])=>[k,v.name]),'rest',v=>setState(v));
+group('faces',[[0,'Glass'],[1,'Starlight']],0,v=>{finish=v;if(still.matches)draw(1)});
+group('skies',[['dome','Observatory'],['open','Open sky'],['none','Plain']],'dome',v=>{$('dome').style.opacity=v=='dome'?1:0;$('sky').style.opacity=v=='none'?0:1});
+const at=(x,y,s)=>{const r=$('stage').getBoundingClientRect();focus=[clamp((x-r.left-r.width/2)/(innerWidth*.5),-1,1),clamp((r.top+r.height*.45-y)/(innerHeight*.5),-1,1)];focusEnd=T+s};
+let lastX=0,lastY=0;
+$('app').addEventListener('pointermove',e=>{if(!['rest','hear'].includes(state)||Math.hypot(e.clientX-lastX,e.clientY-lastY)<26)return;lastX=e.clientX;lastY=e.clientY;at(e.clientX,e.clientY,2.2)});
+$('stage').addEventListener('click',()=>{if(state=='sleep')setState('rest');greet=1;focus=[0,0];focusEnd=T+2.5;startBlink(.22)});
+$('msg').addEventListener('input',()=>{const r=$('msg').getBoundingClientRect();if(state!='hear')setState('hear');at(r.left+Math.min(r.width,$('msg').value.length*9),r.top+20,1.6)});
+$('say').addEventListener('submit',e=>{e.preventDefault();if(!$('msg').value.trim())return;$('msg').value='';setState('think');setTimeout(()=>state=='think'&&setState('talk'),3600)});
+$('chat').addEventListener('click',e=>{if(e.target.closest('.okay button')){setState('rest');greet=1}});
+const sized=new ResizeObserver(()=>{drawSky();if(still.matches)draw(1)});sized.observe($('back'));
+setState('rest');let t0=0;
+function frame(t){if(!still.matches&&!document.hidden){if(t-t0>30){const dt=Math.min(.05,(t-t0)/1000||.016);t0=t;let l=1;l=step(dt/2);l=step(dt/2);draw(l)}}requestAnimationFrame(frame)}
+still.addEventListener('change',()=>still.matches&&settle());requestAnimationFrame(frame);
+window.orionTest={step,draw,setState,set:f=>finish=f,g,headP,eye}; // lets a test run him without a clock
+}
+</script>
+</body>
+</html>
