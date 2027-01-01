@@ -24,6 +24,10 @@ The one list of what is left. Last updated 2026-12-26. Add new work here, and re
 - **Very large notes:** asking for a note by title supplies only its first 2,000 characters. Pick the passages that match the question instead.
 - **Link triage on request:** go through a note's unread links and suggest keep, drop or related notes. Steven decides; nothing runs in the background.
 
+## iai updates, before the new layout
+
+The [plan](hermes/iai-update-notice-2027-01-01.md#plan-for-iai-updates-agreed-with-steven): stop Orion updating iai itself, show updates in the Memory tab, upgrade to iai 3.3.1 with a tested script, then an **Update iai** button that only Steven can press. iai 3.3.0 can delete old, rarely used memories at night; 3.3.1 stops that.
+
 ## Needs Steven
 
 - **Voice** (#19): test push-to-talk with the real microphone.
